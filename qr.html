@@ -294,6 +294,28 @@
               </div>
             </div>
 
+            <!-- Permanent Google Drive Auto-Upload (Apps Script) -->
+            <div class="bg-slate-900 text-white rounded-xl p-3.5 space-y-2 shadow-sm">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-extrabold text-emerald-400">☁️ ربط Google Drive (دائم ومجاني لـ 100+ شهادة بدون حد للحجم)</span>
+                <button id="btnToggleGasGuide" type="button" class="text-[11px] font-bold text-indigo-300 hover:underline">عرض كود Apps Script (مرة واحدة)</button>
+              </div>
+              <div class="flex flex-col sm:flex-row gap-2">
+                <input id="inputGasDriveUrl" type="url" dir="ltr" placeholder="الصق رابط Google Apps Script هنا للرفع الدائم على درايفك..." class="flex-1 rounded-lg bg-slate-800 border border-slate-700 px-3 py-1.5 text-xs text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                <button id="btnSaveGasDriveUrl" type="button" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shrink-0">حفظ الربط</button>
+              </div>
+              <div id="gasGuideBox" class="hidden bg-slate-950 rounded-lg p-2.5 text-[11px] text-slate-300 space-y-1.5 border border-slate-700">
+                <div>1. افتح <span class="text-emerald-400 font-mono">script.google.com</span> واعمل <b>New Project</b> والصق الكود ده ثم <b>Deploy → Web App → Anyone</b>:</div>
+                <pre dir="ltr" class="bg-black/60 p-2 rounded text-[10px] text-emerald-300 overflow-x-auto select-all">function doPost(e){
+  var d=JSON.parse(e.postData.contents);
+  var blob=Utilities.newBlob(Utilities.base64Decode(d.b64),d.mime,d.name);
+  var f=DriveApp.createFile(blob);
+  f.setSharing(DriveApp.Access.ANYONE_WITH_LINK,DriveApp.Permission.VIEW);
+  return ContentService.createTextOutput(JSON.stringify({url:"https://drive.google.com/file/d/"+f.getId()+"/preview"})).setMimeType(ContentService.MimeType.JSON);
+}</pre>
+              </div>
+            </div>
+
             <!-- Cloud Instant-View Status Banner -->
             <div id="cloudUploadStatusBanner" class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex items-center justify-between gap-3">
               <div class="flex items-center gap-2.5 min-w-0">
@@ -308,7 +330,7 @@
                 <a id="btnDownloadMergedFile" href="#" download="certificates.pdf" class="hidden px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">
                   📥 تحميل الملف المدمج
                 </a>
-                <a id="btnTestLivePdfUrl" href="https://bytebin.lucko.me/" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
+                <a id="btnTestLivePdfUrl" href="#" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
                   تجربة فتح الرابط ↗
                 </a>
               </div>
@@ -529,7 +551,7 @@
                 <span class="text-[11px] font-bold text-slate-500">رابط العرض الفوري داخل الـ QR (يفتح الشهادات مباشرة بدون تحميل):</span>
                 <button id="btnCopyQrLink" type="button" class="text-[11px] font-bold text-indigo-600 hover:underline">نسخ الرابط</button>
               </div>
-              <a id="encodedUrlPreview" href="https://bytebin.lucko.me/" target="_blank" rel="noopener noreferrer" dir="ltr" class="block text-xs font-mono text-indigo-700 underline truncate">جاري تجهيز رابط العرض الفوري...</a>
+              <a id="encodedUrlPreview" href="#" target="_blank" rel="noopener noreferrer" dir="ltr" class="block text-xs font-mono text-indigo-700 underline truncate">جاري تجهيز رابط العرض الفوري...</a>
             </div>
           </div>
 
@@ -685,7 +707,7 @@
     // Uses Hardware-Accelerated Canvas & Smart Adaptive Compression (<650KB total upload)
     // ==================================================================================
     const STORAGE_KEY = 'smart_qr_studio_turbo_v7';
-    const PUBLIC_FALLBACK_PDF_URL = 'https://bytebin.lucko.me/';
+    const PUBLIC_FALLBACK_PDF_URL = '';
 
     // ==================================================================================
     // ULTRA-100+ LOW-RAM ENGINE:
@@ -1190,33 +1212,51 @@
       return { blob, objectUrl, totalCertPages: count, kind: 'image' };
     }
 
-    // Resilient CORS-Friendly Cloud Upload (bytebin.lucko.me + tmpfiles.org/dl/ + uguu.se)
+    // Resilient Cloud Upload: (1) Permanent Google Drive Apps Script, (2) tmpfiles.org/dl/ (100MB), (3) uguu.se
+    const GAS_DRIVE_KEY = 'smart_qr_gas_drive_url_v1';
+    function getGasDriveUrl() {
+      return (localStorage.getItem(GAS_DRIVE_KEY) || '').trim();
+    }
+
+    function blobToBase64Pure(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const res = String(reader.result || '');
+          const idx = res.indexOf(',');
+          resolve(idx >= 0 ? res.slice(idx + 1) : res);
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }
+
     async function uploadOutputToCloud(fileBlob, kind, signal) {
       const isPdf = kind === 'pdf';
       const contentType = isPdf ? 'application/pdf' : 'image/jpeg';
-      const fileName = isPdf ? 'certificates-100.pdf' : 'certificates.jpg';
+      const fileName = isPdf ? `CV-Certificates-${Date.now()}.pdf` : `CV-Certificates-${Date.now()}.jpg`;
 
-      // Host 1: bytebin.lucko.me (CORS enabled, instant inline view, up to ~1.4MB)
-      if (fileBlob.size <= 1450 * 1024) {
+      // Host 1 (BEST & PERMANENT): User's own Google Drive via Apps Script
+      const gasUrl = getGasDriveUrl();
+      if (gasUrl && gasUrl.startsWith('https://script.google.com/')) {
         try {
-          const res1 = await fetch('https://bytebin.lucko.me/post', {
+          const b64 = await blobToBase64Pure(fileBlob);
+          const resGas = await fetch(gasUrl, {
             method: 'POST',
-            headers: { 'Content-Type': contentType },
-            body: fileBlob,
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ b64, mime: contentType, name: fileName }),
             signal: signal
           });
-          if (res1.ok) {
-            const json1 = await res1.json();
-            if (json1 && json1.key) {
-              return `https://bytebin.lucko.me/${json1.key}`;
-            }
+          if (resGas.ok) {
+            const jsonGas = await resGas.json();
+            if (jsonGas && jsonGas.url) return jsonGas.url;
           }
         } catch (e) {
           if (e && e.name === 'AbortError') throw e;
         }
       }
 
-      // Host 2: tmpfiles.org API (CORS enabled, supports up to 100MB, converted to /dl/ direct view)
+      // Host 2: tmpfiles.org API (CORS enabled, up to 100MB, converted to /dl/ direct view)
       try {
         const fdTmp = new FormData();
         fdTmp.append('file', fileBlob, fileName);
@@ -1484,7 +1524,7 @@
         return currentState.liveCloudPdfUrl;
       }
 
-      return PUBLIC_FALLBACK_PDF_URL;
+      return 'https://drive.google.com/';
     }
 
     function openStandaloneViewer(activePdfId = null) {
@@ -2318,6 +2358,24 @@
       currentState.pdfs = [
         initSampleEntry('init-pdf-1', 'شهادة_الاعتماد_الرسمية.pdf', 'شهادة الاعتماد الرسمية — استوديو QR', 'CERT-8492')
       ];
+
+      const gasInp = document.getElementById('inputGasDriveUrl');
+      if (gasInp) gasInp.value = getGasDriveUrl();
+      const gasSaveBtn = document.getElementById('btnSaveGasDriveUrl');
+      if (gasSaveBtn) {
+        gasSaveBtn.addEventListener('click', () => {
+          const v = (document.getElementById('inputGasDriveUrl').value || '').trim();
+          localStorage.setItem(GAS_DRIVE_KEY, v);
+          showToast(v ? '✅ تم حفظ رابط Google Drive الدائم! سيتم الرفع عليه مباشرة.' : 'تم مسح رابط Google Drive');
+          if (v && currentState.pdfs.length > 0) syncAndUploadCombinedPdf();
+        });
+      }
+      const gasToggleBtn = document.getElementById('btnToggleGasGuide');
+      if (gasToggleBtn) {
+        gasToggleBtn.addEventListener('click', () => {
+          document.getElementById('gasGuideBox').classList.toggle('hidden');
+        });
+      }
 
       loadSavedRecords();
       updateLibraryBadge();
