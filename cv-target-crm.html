@@ -364,12 +364,14 @@
         <button class="nav-btn active" onclick="switchView('dashboard', this)">📊 الرئيسية</button>
         <button class="nav-btn" onclick="switchView('orders', this)">📋 المبيعات والتاسكات</button>
         <button class="nav-btn" onclick="switchView('designers', this)">👨‍💻 حساب المصممين</button>
+        <button class="nav-btn" onclick="switchView('moderators', this)">🎧 حساب المودريتور</button>
         <button class="nav-btn" onclick="switchView('ads', this)">📣 الإعلانات والمصاريف</button>
         <button class="nav-btn" onclick="switchView('settings', this)">⚙️ الإعدادات والسحابة</button>
       </nav>
 
       <div class="top-actions">
         <button class="icon-btn" id="quickSyncBtn" onclick="quickCloudRefresh()" title="تحديث وسحب آخر البيانات من السحابة">🔄</button>
+        <button class="icon-btn" id="quickPushBtn" onclick="quickCloudPush()" title="رفع وحفظ البيانات على السحابة فوراً">⬆️</button>
         <button class="sync-pill" id="cloudStatusPill" onclick="switchView('settings')" title="حالة المزامنة السحابية">💾 حفظ محلي</button>
         <button class="icon-btn" onclick="toggleTheme()" id="themeBtn" title="الوضع الليلي">🌙</button>
         <button class="icon-btn" onclick="logout()" title="قفل البرنامج">🔒</button>
@@ -508,6 +510,12 @@
             </select>
           </div>
           <div class="field">
+            <label>🎧 المودريتور</label>
+            <select id="filterModerator" class="input" onchange="renderOrders()">
+              <option value="all">كل المودريتورز</option>
+            </select>
+          </div>
+          <div class="field">
             <label>📅 من تاريخ (أو يوم محدد)</label>
             <input type="date" id="filterDateFrom" class="input" onchange="renderOrders()" />
           </div>
@@ -558,6 +566,122 @@
               </tr>
             </thead>
             <tbody id="payoutsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3.5 MODERATORS ACCOUNTING & CALCULATOR VIEW -->
+    <section id="view-moderators" class="view-section">
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">🎧 إدارة وحسابات المودريتور</h1>
+          <p style="font-size:0.8rem;color:var(--text-muted);font-weight:700;">متابعة مبيعات كل مودريتور، التاسكات المفتوحة، وحاسبة النسبة (مئوية أو شرائح مثل كل 500 ج.م ⬅️ 50 ج.م)</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-emerald" onclick="openModPayoutModal()">💸 تسجيل دفعة لمودريتور</button>
+          <button class="btn btn-primary" onclick="openModeratorModal()">➕ إضافة مودريتور جديد</button>
+        </div>
+      </div>
+
+      <!-- Moderators Interactive Calculator & Filter -->
+      <div class="card" style="border-color:var(--cyan);">
+        <div class="card-title">
+          <span>🧮 حاسبة مبيعات ونسبة المودريتور</span>
+          <span class="badge st-new" id="modCalcScopeBadge">حسب الحملة الحالية</span>
+        </div>
+        <div class="form-grid" style="margin-bottom:14px;">
+          <div class="field">
+            <label>اختر المودريتور</label>
+            <select id="modCalcSelect" class="input" onchange="loadModeratorIntoCalc()"></select>
+          </div>
+          <div class="field">
+            <label>نطاق الحساب</label>
+            <select id="modCalcCampScope" class="input" onchange="renderModerators()">
+              <option value="campaign">🎯 الحملة الحالية المختارة</option>
+              <option value="all">🌐 كل الحملات (الإجمالي)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>الفترة الزمنية</label>
+            <select id="modCalcPeriod" class="input" onchange="renderModerators()">
+              <option value="all">🌐 كل الأوقات</option>
+              <option value="today">☀️ اليوم فقط</option>
+              <option value="week">🗓️ آخر 7 أيام</option>
+              <option value="month">📅 هذا الشهر</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>الحساب على أساس</label>
+            <select id="modCalcBasis" class="input" onchange="updateModCalcPreview()">
+              <option value="done">✅ التاسكات المُسلّمة فقط</option>
+              <option value="all">📋 كل التاسكات (عدا الملغي)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-grid" style="background:var(--bg-soft);padding:12px;border-radius:14px;border:1px solid var(--border);margin-bottom:14px;">
+          <div class="field">
+            <label>طريقة حساب النسبة / العمولة</label>
+            <select id="modCalcType" class="input" onchange="toggleModCalcTypeInputs();updateModCalcPreview();">
+              <option value="step">🎯 مبلغ على كل شريحة مبيعات (مثلاً كل 500 ⬅️ 50)</option>
+              <option value="percent">💯 نسبة مئوية من المبيعات (%)</option>
+            </select>
+          </div>
+          <div class="field" id="modCalcPercentWrap" style="display:none;">
+            <label>النسبة المئوية (%)</label>
+            <input type="number" id="modCalcPercent" class="input" min="0" step="0.5" value="10" oninput="updateModCalcPreview()" />
+          </div>
+          <div class="field" id="modCalcStepSalesWrap">
+            <label>كل مبلغ مبيعات (مثال: 500)</label>
+            <input type="number" id="modCalcStepSales" class="input" min="1" value="500" oninput="updateModCalcPreview()" />
+          </div>
+          <div class="field" id="modCalcStepAmountWrap">
+            <label>تاخد عمولة كام (مثال: 50)</label>
+            <input type="number" id="modCalcStepAmount" class="input" min="0" value="50" oninput="updateModCalcPreview()" />
+          </div>
+          <div class="field" style="display:flex;align-items:flex-end;">
+            <button class="btn btn-primary" style="width:100%;" onclick="saveModCalcRule()">💾 حفظ نظام العمولة للمودريتور</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid" id="modCalcResultGrid" style="margin-bottom:0;"></div>
+      </div>
+
+      <!-- Moderators Cards -->
+      <div class="items-grid" id="moderatorsGrid" style="margin-bottom:20px;"></div>
+
+      <!-- Selected Moderator Tasks Breakdown -->
+      <div class="card">
+        <div class="card-title">
+          <span id="modTasksTitle">📋 تاسكات المودريتور (المفتوحة والمُسلّمة)</span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <select id="modTasksFilterStatus" class="input" style="width:auto;padding:5px 10px;font-size:0.8rem;" onchange="renderModTasksList()">
+              <option value="open">🔥 المفتوحة (لم تُغلق بعد)</option>
+              <option value="done">✅ المُسلّمة فقط</option>
+              <option value="all">📋 كل التاسكات</option>
+            </select>
+          </div>
+        </div>
+        <div class="items-grid" id="modTasksList"></div>
+      </div>
+
+      <!-- Moderator Payouts Table -->
+      <div class="card">
+        <div class="card-title"><span>🧾 سجل التحويلات والدفعات للمودريتورز</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>التاريخ</th>
+                <th>المودريتور</th>
+                <th>المبلغ المدفوع</th>
+                <th>طريقة التحويل</th>
+                <th>ملاحظات</th>
+                <th>إجراء</th>
+              </tr>
+            </thead>
+            <tbody id="modPayoutsTableBody"></tbody>
           </table>
         </div>
       </div>
@@ -689,6 +813,7 @@ function doPost(e) {
     <button class="m-nav-btn active" onclick="switchView('dashboard', this)"><span class="ico">📊</span><span>الرئيسية</span></button>
     <button class="m-nav-btn" onclick="switchView('orders', this)"><span class="ico">📋</span><span>المبيعات</span></button>
     <button class="m-nav-btn" onclick="switchView('designers', this)"><span class="ico">👨‍💻</span><span>المصممين</span></button>
+    <button class="m-nav-btn" onclick="switchView('moderators', this)"><span class="ico">🎧</span><span>المودريتور</span></button>
     <button class="m-nav-btn" onclick="switchView('ads', this)"><span class="ico">📣</span><span>الإعلانات</span></button>
     <button class="m-nav-btn" onclick="switchView('settings', this)"><span class="ico">⚙️</span><span>الإعدادات</span></button>
   </nav>
@@ -754,6 +879,10 @@ function doPost(e) {
         <div class="field">
           <label>حساب / نسبة المصمم في التاسك ده</label>
           <input type="number" id="ordDesignerCost" class="input" placeholder="0" min="0" />
+        </div>
+        <div class="field">
+          <label>🎧 المودريتور (اللي جاب العميل)</label>
+          <select id="ordModerator" class="input"></select>
         </div>
         <div class="field" style="grid-column: 1 / -1;">
           <label>حالة التاسك (عند اختيار "تم التسليم" يتم تحصيل المتبقي تلقائياً وإضافة نسبة المصمم لحسابه)</label>
@@ -924,6 +1053,95 @@ function doPost(e) {
     </div>
   </div>
 
+  <!-- MODAL: Add / Edit Moderator -->
+  <div id="moderatorModal" class="modal-bg">
+    <div class="modal-box" style="max-width:480px;">
+      <div class="modal-head">
+        <h3 id="modModalTitle" style="font-weight:900;">🎧 إضافة مودريتور جديد</h3>
+        <button class="btn btn-danger btn-sm" onclick="closeModal('moderatorModal')">✖</button>
+      </div>
+      <input type="hidden" id="modId" />
+      <div class="field" style="margin-bottom:12px;">
+        <label>اسم المودريتور *</label>
+        <input type="text" id="modName" class="input" placeholder="مثال: سارة / ندى / مودريتور شيفت صباحي" />
+      </div>
+      <div class="field" style="margin-bottom:12px;">
+        <label>رقم المحفظة / الواتساب (اختياري)</label>
+        <input type="tel" id="modPhone" class="input" dir="ltr" placeholder="010xxxxxxxx" />
+      </div>
+      <div class="form-grid" style="margin-bottom:12px;">
+        <div class="field">
+          <label>نظام العمولة</label>
+          <select id="modCommType" class="input" onchange="toggleModModalType()">
+            <option value="step">🎯 شرائح (مثلاً كل 500 ⬅️ 50)</option>
+            <option value="percent">💯 نسبة مئوية (%)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>الحساب على</label>
+          <select id="modCalcScope" class="input">
+            <option value="done">✅ المُسلّم فقط</option>
+            <option value="all">📋 كل الأوردرات (عدا الملغي)</option>
+          </select>
+        </div>
+      </div>
+      <div id="modModalPercentBox" class="field" style="margin-bottom:16px;display:none;">
+        <label>النسبة المئوية (%)</label>
+        <input type="number" id="modCommPercent" class="input" min="0" step="0.5" value="10" />
+      </div>
+      <div id="modModalStepBox" class="form-grid" style="margin-bottom:16px;">
+        <div class="field">
+          <label>كل مبلغ مبيعات (ج.م)</label>
+          <input type="number" id="modStepSales" class="input" min="1" value="500" />
+        </div>
+        <div class="field">
+          <label>العمولة (ج.م)</label>
+          <input type="number" id="modStepAmount" class="input" min="0" value="50" />
+        </div>
+      </div>
+      <button class="btn btn-primary" style="width:100%;" onclick="saveModerator()">💾 حفظ بيانات المودريتور</button>
+    </div>
+  </div>
+
+  <!-- MODAL: Moderator Payout -->
+  <div id="modPayoutModal" class="modal-bg">
+    <div class="modal-box" style="max-width:460px;">
+      <div class="modal-head">
+        <h3 style="font-weight:900;">💸 تسجيل دفعة تحويل لمودريتور</h3>
+        <button class="btn btn-danger btn-sm" onclick="closeModal('modPayoutModal')">✖</button>
+      </div>
+      <div class="field" style="margin-bottom:12px;">
+        <label>اختر المودريتور *</label>
+        <select id="payModerator" class="input"></select>
+      </div>
+      <div class="form-grid" style="margin-bottom:12px;">
+        <div class="field">
+          <label>المبلغ المدفوع *</label>
+          <input type="number" id="modPayAmount" class="input" min="1" placeholder="0" />
+        </div>
+        <div class="field">
+          <label>التاريخ</label>
+          <input type="date" id="modPayDate" class="input" />
+        </div>
+      </div>
+      <div class="field" style="margin-bottom:12px;">
+        <label>طريقة الدفع</label>
+        <select id="modPayMethod" class="input">
+          <option value="انستا باي (InstaPay)">انستا باي (InstaPay)</option>
+          <option value="فودافون كاش">فودافون كاش</option>
+          <option value="اورانج كاش">اورانج كاش</option>
+          <option value="كاش">كاش</option>
+          <option value="تحويل بنكي">تحويل بنكي</option>
+        </select>
+      </div>
+      <div class="field" style="margin-bottom:16px;">
+        <label>ملاحظات</label>
+        <input type="text" id="modPayNotes" class="input" placeholder="مثال: تصفية حساب الأسبوع" />
+      </div>
+      <button class="btn btn-emerald" style="width:100%;" onclick="saveModPayout()">✅ تأكيد وتسجيل الدفعة</button>
+    </div>
+  </div>
+
   <script>
     const STORAGE_KEY = 'cv_target_crm_db_v1';
     const AUTH_KEY = 'cv_target_crm_auth';
@@ -937,9 +1155,13 @@ function doPost(e) {
       designers: [
         { id: 'des-self', name: 'تنفيذ شخصي (الإدارة)', phone: '', role: 'صاحب العمل' }
       ],
+      moderators: [
+        { id: 'mod-none', name: 'بدون مودريتور (مباشر)', phone: '', commType: 'step', commPercent: 0, commStepSales: 500, commStepAmount: 0, calcScope: 'done' }
+      ],
       orders: [],
       ads: [],
-      payouts: []
+      payouts: [],
+      modPayouts: []
     };
 
     const STATUS_MAP = {
@@ -986,9 +1208,18 @@ function doPost(e) {
       if (!Array.isArray(db.orders)) db.orders = [];
       if (!Array.isArray(db.ads)) db.ads = [];
       if (!Array.isArray(db.payouts)) db.payouts = [];
+      if (!Array.isArray(db.modPayouts)) db.modPayouts = [];
+      if (!Array.isArray(db.moderators) || db.moderators.length === 0) {
+        db.moderators = [{ id: 'mod-none', name: 'بدون مودريتور (مباشر)', phone: '', commType: 'step', commPercent: 0, commStepSales: 500, commStepAmount: 0, calcScope: 'done' }];
+      } else if (!db.moderators.some(m => m.id === 'mod-none')) {
+        db.moderators.unshift({ id: 'mod-none', name: 'بدون مودريتور (مباشر)', phone: '', commType: 'step', commPercent: 0, commStepSales: 500, commStepAmount: 0, calcScope: 'done' });
+      }
 
       const fallbackCamp = db.campaigns[0].id;
-      db.orders.forEach(o => { if (!o.campaignId) o.campaignId = fallbackCamp; });
+      db.orders.forEach(o => {
+        if (!o.campaignId) o.campaignId = fallbackCamp;
+        if (!o.moderatorId) o.moderatorId = 'mod-none';
+      });
       db.ads.forEach(a => { if (!a.campaignId) a.campaignId = fallbackCamp; });
     }
 
@@ -1309,6 +1540,7 @@ function doPost(e) {
 
     function openOrderModal(editId = null) {
       populateDesignerDropdowns();
+      populateModeratorDropdowns();
       populateCampaignDropdowns();
       if (editId) {
         const o = db.orders.find(x => x.id === editId);
@@ -1324,6 +1556,7 @@ function doPost(e) {
         document.getElementById('ordPaid').value = o.paid;
         document.getElementById('ordDesigner').value = o.designerId || db.designers[0].id;
         document.getElementById('ordDesignerCost').value = o.designerCost || 0;
+        document.getElementById('ordModerator').value = o.moderatorId || 'mod-none';
         document.getElementById('ordStatus').value = o.status || 'new';
         document.getElementById('ordDeadline').value = o.deadline || '';
         document.getElementById('ordNotes').value = o.notes || '';
@@ -1338,6 +1571,7 @@ function doPost(e) {
         document.getElementById('ordPrice').value = '';
         document.getElementById('ordPaid').value = '';
         document.getElementById('ordDesignerCost').value = '';
+        document.getElementById('ordModerator').value = 'mod-none';
         document.getElementById('ordStatus').value = 'new';
         document.getElementById('ordDeadline').value = 'خلال ساعتين';
         document.getElementById('ordNotes').value = '';
@@ -1371,6 +1605,7 @@ function doPost(e) {
         paid,
         designerId: document.getElementById('ordDesigner').value,
         designerCost: Number(document.getElementById('ordDesignerCost').value || 0),
+        moderatorId: document.getElementById('ordModerator').value || 'mod-none',
         status,
         deadline: document.getElementById('ordDeadline').value.trim(),
         notes: document.getElementById('ordNotes').value.trim()
@@ -1460,6 +1695,7 @@ function doPost(e) {
               ${phoneHtml}
               <div class="order-meta" style="margin-top:4px;">📌 ${escapeHtml(o.service)} • 📅 ${o.date}</div>
               <div class="order-meta">👨‍💻 المصمم: <strong>${escapeHtml(getDesignerName(o.designerId))}</strong> (نسبته: ${fmtMoney(o.designerCost)})</div>
+              ${o.moderatorId && o.moderatorId !== 'mod-none' ? `<div class="order-meta">🎧 المودريتور: <strong style="color:var(--royal);">${escapeHtml(getModeratorName(o.moderatorId))}</strong></div>` : ''}
               ${o.deadline ? `<div class="order-meta">⏱️ التسليم: ${escapeHtml(o.deadline)}</div>` : ''}
               ${campBadge}
             </div>
@@ -1501,6 +1737,7 @@ function doPost(e) {
       document.getElementById('filterSearch').value = '';
       document.getElementById('filterStatus').value = 'all';
       document.getElementById('filterDesigner').value = 'all';
+      document.getElementById('filterModerator').value = 'all';
       document.getElementById('filterDateFrom').value = '';
       document.getElementById('filterDateTo').value = '';
       renderOrders();
@@ -1510,6 +1747,7 @@ function doPost(e) {
       const q = document.getElementById('filterSearch').value.trim().toLowerCase();
       const st = document.getElementById('filterStatus').value;
       const des = document.getElementById('filterDesigner').value;
+      const mod = document.getElementById('filterModerator').value;
       const dFrom = document.getElementById('filterDateFrom').value;
       const dTo = document.getElementById('filterDateTo').value;
 
@@ -1517,6 +1755,7 @@ function doPost(e) {
         const matchQ = !q || o.client.toLowerCase().includes(q) || (o.phone || '').includes(q) || o.service.toLowerCase().includes(q);
         const matchSt = st === 'all' || o.status === st;
         const matchDes = des === 'all' || o.designerId === des;
+        const matchMod = mod === 'all' || (o.moderatorId || 'mod-none') === mod;
 
         let matchDate = true;
         if (dFrom && dTo) {
@@ -1528,7 +1767,7 @@ function doPost(e) {
           matchDate = (o.date <= dTo);
         }
 
-        return matchQ && matchSt && matchDes && matchDate;
+        return matchQ && matchSt && matchDes && matchMod && matchDate;
       });
 
       const valid = list.filter(o => o.status !== 'cancelled');
@@ -1780,6 +2019,369 @@ function doPost(e) {
       syncPullFromCloud(true);
     }
 
+    function quickCloudPush() {
+      if (!db.settings.cloudUrl) {
+        showToast('ℹ️ اربط Google Sheets أولاً من الإعدادات');
+        switchView('settings');
+        return;
+      }
+      syncPushToCloud(true);
+    }
+
+    /* ==================== MODERATORS LOGIC & CALCULATOR ==================== */
+    function getModeratorName(id) {
+      const m = db.moderators.find(x => x.id === id);
+      return m ? m.name : 'بدون مودريتور (مباشر)';
+    }
+
+    function populateModeratorDropdowns() {
+      const allOpts = db.moderators.map(m => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('');
+      const realMods = db.moderators.filter(m => m.id !== 'mod-none');
+      const realOpts = realMods.length
+        ? realMods.map(m => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('')
+        : `<option value="">-- أضف مودريتور أولاً --</option>`;
+
+      document.getElementById('ordModerator').innerHTML = allOpts;
+
+      const curFilter = document.getElementById('filterModerator').value;
+      document.getElementById('filterModerator').innerHTML = `<option value="all">كل المودريتورز</option>` + allOpts;
+      if (curFilter) document.getElementById('filterModerator').value = curFilter;
+
+      const payModEl = document.getElementById('payModerator');
+      if (payModEl) payModEl.innerHTML = realOpts;
+
+      const calcSel = document.getElementById('modCalcSelect');
+      if (calcSel) {
+        const prevVal = calcSel.value;
+        calcSel.innerHTML = realMods.length
+          ? realMods.map(m => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('')
+          : `<option value="mod-none">لا يوجد مودريتور مضاف بعد</option>`;
+        if (prevVal && realMods.some(m => m.id === prevVal)) calcSel.value = prevVal;
+      }
+    }
+
+    function toggleModModalType() {
+      const t = document.getElementById('modCommType').value;
+      document.getElementById('modModalPercentBox').style.display = t === 'percent' ? 'block' : 'none';
+      document.getElementById('modModalStepBox').style.display = t === 'step' ? 'grid' : 'none';
+    }
+
+    function toggleModCalcTypeInputs() {
+      const t = document.getElementById('modCalcType').value;
+      document.getElementById('modCalcPercentWrap').style.display = t === 'percent' ? 'block' : 'none';
+      document.getElementById('modCalcStepSalesWrap').style.display = t === 'step' ? 'block' : 'none';
+      document.getElementById('modCalcStepAmountWrap').style.display = t === 'step' ? 'block' : 'none';
+    }
+
+    function openModeratorModal(editId = null) {
+      if (editId) {
+        const m = db.moderators.find(x => x.id === editId);
+        if (!m) return;
+        document.getElementById('modModalTitle').textContent = '✏️ تعديل بيانات ونظام المودريتور';
+        document.getElementById('modId').value = m.id;
+        document.getElementById('modName').value = m.name;
+        document.getElementById('modPhone').value = m.phone || '';
+        document.getElementById('modCommType').value = m.commType || 'step';
+        document.getElementById('modCalcScope').value = m.calcScope || 'done';
+        document.getElementById('modCommPercent').value = m.commPercent ?? 10;
+        document.getElementById('modStepSales').value = m.commStepSales ?? 500;
+        document.getElementById('modStepAmount').value = m.commStepAmount ?? 50;
+      } else {
+        document.getElementById('modModalTitle').textContent = '🎧 إضافة مودريتور جديد';
+        document.getElementById('modId').value = '';
+        document.getElementById('modName').value = '';
+        document.getElementById('modPhone').value = '';
+        document.getElementById('modCommType').value = 'step';
+        document.getElementById('modCalcScope').value = 'done';
+        document.getElementById('modCommPercent').value = 10;
+        document.getElementById('modStepSales').value = 500;
+        document.getElementById('modStepAmount').value = 50;
+      }
+      toggleModModalType();
+      openModal('moderatorModal');
+    }
+
+    function saveModerator() {
+      const name = document.getElementById('modName').value.trim();
+      if (!name) return alert('من فضلك أدخل اسم المودريتور.');
+      const id = document.getElementById('modId').value;
+      const obj = {
+        id: id || ('mod-' + Date.now()),
+        name,
+        phone: document.getElementById('modPhone').value.trim(),
+        commType: document.getElementById('modCommType').value,
+        calcScope: document.getElementById('modCalcScope').value,
+        commPercent: Number(document.getElementById('modCommPercent').value || 0),
+        commStepSales: Math.max(1, Number(document.getElementById('modStepSales').value || 500)),
+        commStepAmount: Number(document.getElementById('modStepAmount').value || 0)
+      };
+      if (id) {
+        const idx = db.moderators.findIndex(x => x.id === id);
+        if (idx !== -1) db.moderators[idx] = obj;
+      } else {
+        db.moderators.push(obj);
+      }
+      closeModal('moderatorModal');
+      saveDB();
+      document.getElementById('modCalcSelect').value = obj.id;
+      loadModeratorIntoCalc();
+      showToast('✅ تم حفظ بيانات المودريتور بنجاح');
+    }
+
+    function deleteModerator(id) {
+      if (id === 'mod-none') return;
+      if (!confirm('هل تريد حذف هذا المودريتور؟ (ستظل التاسكات القديمة محفوظة ولكن بدون مودريتور)')) return;
+      db.moderators = db.moderators.filter(m => m.id !== id);
+      db.orders.forEach(o => { if (o.moderatorId === id) o.moderatorId = 'mod-none'; });
+      saveDB();
+      showToast('🗑️ تم حذف المودريتور');
+    }
+
+    function openModPayoutModal(preselectId = null) {
+      populateModeratorDropdowns();
+      const realMods = db.moderators.filter(m => m.id !== 'mod-none');
+      if (realMods.length === 0) {
+        showToast('⚠️ أضف مودريتور أولاً قبل تسجيل دفعة');
+        return openModeratorModal();
+      }
+      if (preselectId) document.getElementById('payModerator').value = preselectId;
+      document.getElementById('modPayAmount').value = '';
+      document.getElementById('modPayDate').value = todayISO();
+      document.getElementById('modPayNotes').value = '';
+      openModal('modPayoutModal');
+    }
+
+    function saveModPayout() {
+      const modId = document.getElementById('payModerator').value;
+      const amount = Number(document.getElementById('modPayAmount').value || 0);
+      if (!modId || amount <= 0) return alert('اختر المودريتور وأدخل مبلغاً صحيحاً');
+      db.modPayouts.unshift({
+        id: 'mpay-' + Date.now(),
+        moderatorId: modId,
+        amount,
+        date: document.getElementById('modPayDate').value || todayISO(),
+        method: document.getElementById('modPayMethod').value,
+        notes: document.getElementById('modPayNotes').value.trim()
+      });
+      closeModal('modPayoutModal');
+      saveDB();
+      showToast('💸 تم تسجيل الدفعة للمودريتور بنجاح');
+    }
+
+    function deleteModPayout(id) {
+      if (!confirm('حذف هذه الدفعة؟')) return;
+      db.modPayouts = db.modPayouts.filter(p => p.id !== id);
+      saveDB();
+    }
+
+    function computeModCommission(sales, commType, commPercent, stepSales, stepAmount) {
+      sales = Number(sales || 0);
+      if (commType === 'percent') {
+        const earned = Math.round((sales * Number(commPercent || 0)) / 100);
+        return { earned, steps: 0, remainderToNext: 0, desc: `${commPercent}% من إجمالي المبيعات` };
+      } else {
+        const sSales = Math.max(1, Number(stepSales || 500));
+        const sAmt = Number(stepAmount || 0);
+        const steps = Math.floor(sales / sSales);
+        const earned = steps * sAmt;
+        const modRem = sales % sSales;
+        const remainderToNext = modRem === 0 && sales > 0 ? sSales : (sSales - modRem);
+        return { earned, steps, remainderToNext, desc: `كل ${fmtMoney(sSales)} ⬅️ ${fmtMoney(sAmt)}` };
+      }
+    }
+
+    function getScopedModOrders(modId) {
+      const campScope = document.getElementById('modCalcCampScope') ? document.getElementById('modCalcCampScope').value : 'campaign';
+      const period = document.getElementById('modCalcPeriod') ? document.getElementById('modCalcPeriod').value : 'all';
+      const baseOrders = campScope === 'campaign' ? filterByCampaign(db.orders) : db.orders;
+      return baseOrders.filter(o => (o.moderatorId || 'mod-none') === modId && o.status !== 'cancelled' && isInPeriod(o.date, period));
+    }
+
+    function loadModeratorIntoCalc() {
+      const modId = document.getElementById('modCalcSelect').value;
+      const m = db.moderators.find(x => x.id === modId);
+      if (m && m.id !== 'mod-none') {
+        document.getElementById('modCalcType').value = m.commType || 'step';
+        document.getElementById('modCalcBasis').value = m.calcScope || 'done';
+        document.getElementById('modCalcPercent').value = m.commPercent ?? 10;
+        document.getElementById('modCalcStepSales').value = m.commStepSales ?? 500;
+        document.getElementById('modCalcStepAmount').value = m.commStepAmount ?? 50;
+      }
+      toggleModCalcTypeInputs();
+      updateModCalcPreview();
+      renderModTasksList();
+    }
+
+    function saveModCalcRule() {
+      const modId = document.getElementById('modCalcSelect').value;
+      const m = db.moderators.find(x => x.id === modId);
+      if (!m || m.id === 'mod-none') return showToast('⚠️ أضف واختر مودريتور أولاً');
+      m.commType = document.getElementById('modCalcType').value;
+      m.calcScope = document.getElementById('modCalcBasis').value;
+      m.commPercent = Number(document.getElementById('modCalcPercent').value || 0);
+      m.commStepSales = Math.max(1, Number(document.getElementById('modCalcStepSales').value || 500));
+      m.commStepAmount = Number(document.getElementById('modCalcStepAmount').value || 0);
+      saveDB();
+      showToast(`💾 تم حفظ نظام العمولة لـ (${m.name}) بنجاح!`);
+    }
+
+    function updateModCalcPreview() {
+      const modId = document.getElementById('modCalcSelect').value;
+      const grid = document.getElementById('modCalcResultGrid');
+      const scopeBadge = document.getElementById('modCalcScopeBadge');
+      const campScope = document.getElementById('modCalcCampScope').value;
+      scopeBadge.textContent = campScope === 'campaign'
+        ? (getActiveCampId() === 'all' ? '🌐 كل الحملات' : `🎯 ${getCampaignName(getActiveCampId())}`)
+        : '🌐 كل الحملات (الإجمالي)';
+
+      if (!modId || modId === 'mod-none') {
+        grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:var(--text-muted);font-weight:800;padding:10px;">اضغط "➕ إضافة مودريتور جديد" لبدء تتبع المبيعات وحساب النسبة</div>`;
+        return;
+      }
+
+      const orders = getScopedModOrders(modId);
+      const doneOrders = orders.filter(o => o.status === 'done');
+      const openOrders = orders.filter(o => ['new', 'progress', 'revision'].includes(o.status));
+
+      const allSales = orders.reduce((s, o) => s + Number(o.price || 0), 0);
+      const doneSales = doneOrders.reduce((s, o) => s + Number(o.price || 0), 0);
+      const openSales = openOrders.reduce((s, o) => s + Number(o.price || 0), 0);
+
+      const basis = document.getElementById('modCalcBasis').value;
+      const calcSales = basis === 'done' ? doneSales : allSales;
+
+      const commType = document.getElementById('modCalcType').value;
+      const commPercent = Number(document.getElementById('modCalcPercent').value || 0);
+      const stepSales = Number(document.getElementById('modCalcStepSales').value || 500);
+      const stepAmount = Number(document.getElementById('modCalcStepAmount').value || 50);
+
+      const res = computeModCommission(calcSales, commType, commPercent, stepSales, stepAmount);
+      const paidAll = db.modPayouts.filter(p => p.moderatorId === modId).reduce((s, p) => s + Number(p.amount || 0), 0);
+      const balance = Math.max(0, res.earned - paidAll);
+
+      const stepSub = commType === 'step'
+        ? `${res.steps} شريحة مكتملة • متبقي ${fmtMoney(res.remainderToNext)} للشريحة الجاية`
+        : `${commPercent}% على مبيعات ${fmtMoney(calcSales)}`;
+
+      grid.innerHTML = `
+        <div class="kpi-card profit">
+          <div class="kpi-top"><span class="kpi-lbl">عمولة المودريتور المستحقة</span><span class="kpi-ico">🎯</span></div>
+          <div class="kpi-val">${fmtMoney(res.earned)}</div>
+          <div class="kpi-sub">${stepSub}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-top"><span class="kpi-lbl">إجمالي المبيعات (الكل)</span><span class="kpi-ico">📈</span></div>
+          <div class="kpi-val" style="color:var(--royal);">${fmtMoney(allSales)}</div>
+          <div class="kpi-sub">مُسلّم: ${fmtMoney(doneSales)} (${doneOrders.length} تاسك)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-top"><span class="kpi-lbl">تاسكات مفتوحة (لم تُغلق)</span><span class="kpi-ico">🔥</span></div>
+          <div class="kpi-val" style="color:var(--amber);">${openOrders.length}</div>
+          <div class="kpi-sub">قيمتها: ${fmtMoney(openSales)}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-top"><span class="kpi-lbl">المدفوع / المتبقي لها</span><span class="kpi-ico">💸</span></div>
+          <div class="kpi-val" style="color:${balance > 0 ? 'var(--danger)' : 'var(--emerald)'};">${fmtMoney(balance)}</div>
+          <div class="kpi-sub">تم تحويله: ${fmtMoney(paidAll)}</div>
+        </div>
+      `;
+    }
+
+    function selectModForTasks(modId) {
+      document.getElementById('modCalcSelect').value = modId;
+      loadModeratorIntoCalc();
+      document.getElementById('modTasksTitle').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function renderModTasksList() {
+      const modId = document.getElementById('modCalcSelect').value;
+      const stFilter = document.getElementById('modTasksFilterStatus').value;
+      const el = document.getElementById('modTasksList');
+      const titleEl = document.getElementById('modTasksTitle');
+
+      if (!modId || modId === 'mod-none') {
+        titleEl.textContent = '📋 تاسكات المودريتور';
+        el.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:20px;color:var(--text-muted);font-weight:700;">أضف واختر مودريتور لعرض التاسكات الخاصة به هنا.</div>`;
+        return;
+      }
+
+      const modName = getModeratorName(modId);
+      const orders = getScopedModOrders(modId);
+      let list = orders;
+      if (stFilter === 'open') list = orders.filter(o => ['new', 'progress', 'revision'].includes(o.status));
+      else if (stFilter === 'done') list = orders.filter(o => o.status === 'done');
+
+      titleEl.textContent = `📋 تاسكات المودريتور: ${modName} (${list.length})`;
+      if (list.length === 0) {
+        el.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:20px;color:var(--text-muted);font-weight:700;">لا توجد تاسكات مطابقة لهذا الفلتر حالياً.</div>`;
+      } else {
+        el.innerHTML = list.map(o => buildOrderCardHTML(o)).join('');
+      }
+    }
+
+    function renderModerators() {
+      const realMods = db.moderators.filter(m => m.id !== 'mod-none');
+      const grid = document.getElementById('moderatorsGrid');
+
+      if (realMods.length === 0) {
+        grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:24px;background:var(--bg-card);border:1.5px dashed var(--border);border-radius:16px;color:var(--text-muted);font-weight:800;">لا يوجد مودريتور مسجل بعد — اضغط "➕ إضافة مودريتور جديد" بالأعلى 🎧</div>`;
+      } else {
+        grid.innerHTML = realMods.map(m => {
+          const orders = getScopedModOrders(m.id);
+          const doneOrders = orders.filter(o => o.status === 'done');
+          const openOrders = orders.filter(o => ['new', 'progress', 'revision'].includes(o.status));
+          const allSales = orders.reduce((s, o) => s + Number(o.price || 0), 0);
+          const doneSales = doneOrders.reduce((s, o) => s + Number(o.price || 0), 0);
+          const basisSales = (m.calcScope || 'done') === 'done' ? doneSales : allSales;
+          const res = computeModCommission(basisSales, m.commType || 'step', m.commPercent, m.commStepSales, m.commStepAmount);
+          const paid = db.modPayouts.filter(p => p.moderatorId === m.id).reduce((s, p) => s + Number(p.amount || 0), 0);
+          const bal = Math.max(0, res.earned - paid);
+
+          return `
+            <div class="order-card">
+              <div class="order-head">
+                <div>
+                  <div class="order-client">🎧 ${escapeHtml(m.name)}</div>
+                  <div class="order-meta">${m.phone ? '📞 ' + escapeHtml(m.phone) + ' • ' : ''}${res.desc}</div>
+                </div>
+                <span class="badge st-progress">مفتوح: ${openOrders.length} • مُسلّم: ${doneOrders.length}</span>
+              </div>
+              <div class="money-row">
+                <div class="money-cell"><span>إجمالي المبيعات</span><strong style="color:var(--royal);">${fmtMoney(allSales)}</strong></div>
+                <div class="money-cell"><span>المستحق لها</span><strong style="color:var(--purple);">${fmtMoney(res.earned)}</strong></div>
+                <div class="money-cell"><span>المتبقي لها</span><strong style="color:${bal > 0 ? 'var(--danger)' : 'var(--emerald)'};">${fmtMoney(bal)}</strong></div>
+              </div>
+              <div class="order-actions">
+                <button class="btn btn-primary btn-sm" style="flex:1;" onclick="selectModForTasks('${m.id}')">📋 حاسبة وتاسكات</button>
+                <button class="btn btn-emerald btn-sm" onclick="openModPayoutModal('${m.id}')">💸 دفعة</button>
+                <button class="btn btn-outline btn-sm" onclick="openModeratorModal('${m.id}')">✏️</button>
+                <button class="btn btn-danger btn-sm" onclick="deleteModerator('${m.id}')">🗑️</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      const tbody = document.getElementById('modPayoutsTableBody');
+      if (db.modPayouts.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--text-muted);font-weight:700;">لا توجد دفعات مسجلة للمودريتورز بعد</td></tr>`;
+      } else {
+        tbody.innerHTML = db.modPayouts.map(p => `
+          <tr>
+            <td>${p.date}</td>
+            <td><strong>${escapeHtml(getModeratorName(p.moderatorId))}</strong></td>
+            <td style="color:var(--emerald);font-weight:900;">${fmtMoney(p.amount)}</td>
+            <td>${escapeHtml(p.method)}</td>
+            <td>${escapeHtml(p.notes || '-')}</td>
+            <td><button class="btn btn-danger btn-sm" onclick="deleteModPayout('${p.id}')">🗑️</button></td>
+          </tr>
+        `).join('');
+      }
+
+      updateModCalcPreview();
+      renderModTasksList();
+    }
+
     function saveCloudUrl() {
       const url = document.getElementById('cloudUrlInput').value.trim();
       db.settings.cloudUrl = url;
@@ -1836,11 +2438,11 @@ function doPost(e) {
     /* Export Excel */
     function exportToExcel() {
       let html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="UTF-8"><style>table{border-collapse:collapse;direction:rtl;}th,td{border:1px solid #999;padding:6px;text-align:right;font-family:Arial;}</style></head><body>`;
-      html += `<h3>سجل المبيعات والتاسكات - CV Target</h3><table><tr><th>الحملة</th><th>التاريخ</th><th>العميل</th><th>الهاتف</th><th>الخدمة</th><th>السعر</th><th>المدفوع</th><th>المتبقي</th><th>المصمم</th><th>نسبة المصمم</th><th>الربح بعد المصمم</th><th>الحالة</th><th>ملاحظات</th></tr>`;
+      html += `<h3>سجل المبيعات والتاسكات - CV Target</h3><table><tr><th>الحملة</th><th>التاريخ</th><th>العميل</th><th>الهاتف</th><th>الخدمة</th><th>السعر</th><th>المدفوع</th><th>المتبقي</th><th>المصمم</th><th>نسبة المصمم</th><th>المودريتور</th><th>الربح بعد المصمم</th><th>الحالة</th><th>ملاحظات</th></tr>`;
       filterByCampaign(db.orders).forEach(o => {
         const rem = Math.max(0, Number(o.price||0) - Number(o.paid||0));
         const afterDes = Number(o.price||0) - Number(o.designerCost||0);
-        html += `<tr><td>${escapeHtml(getCampaignName(o.campaignId))}</td><td>${o.date}</td><td>${escapeHtml(o.client)}</td><td>${escapeHtml(o.phone||'')}</td><td>${escapeHtml(o.service)}</td><td>${o.price}</td><td>${o.paid}</td><td>${rem}</td><td>${escapeHtml(getDesignerName(o.designerId))}</td><td>${o.designerCost||0}</td><td>${afterDes}</td><td>${(STATUS_MAP[o.status]||STATUS_MAP.new).label}</td><td>${escapeHtml(o.notes||'')}</td></tr>`;
+        html += `<tr><td>${escapeHtml(getCampaignName(o.campaignId))}</td><td>${o.date}</td><td>${escapeHtml(o.client)}</td><td>${escapeHtml(o.phone||'')}</td><td>${escapeHtml(o.service)}</td><td>${o.price}</td><td>${o.paid}</td><td>${rem}</td><td>${escapeHtml(getDesignerName(o.designerId))}</td><td>${o.designerCost||0}</td><td>${escapeHtml(getModeratorName(o.moderatorId))}</td><td>${afterDes}</td><td>${(STATUS_MAP[o.status]||STATUS_MAP.new).label}</td><td>${escapeHtml(o.notes||'')}</td></tr>`;
       });
       html += `</table><br/><h3>سجل الإعلانات والمصاريف</h3><table><tr><th>الحملة</th><th>التاريخ</th><th>المنصة</th><th>المبلغ</th><th>الرسائل</th><th>ملاحظات</th></tr>`;
       filterByCampaign(db.ads).forEach(a => {
@@ -1849,6 +2451,10 @@ function doPost(e) {
       html += `</table><br/><h3>سجل دفعات المصممين</h3><table><tr><th>التاريخ</th><th>المصمم</th><th>المبلغ</th><th>طريقة الدفع</th><th>ملاحظات</th></tr>`;
       db.payouts.forEach(p => {
         html += `<tr><td>${p.date}</td><td>${escapeHtml(getDesignerName(p.designerId))}</td><td>${p.amount}</td><td>${escapeHtml(p.method)}</td><td>${escapeHtml(p.notes||'')}</td></tr>`;
+      });
+      html += `</table><br/><h3>سجل دفعات المودريتورز</h3><table><tr><th>التاريخ</th><th>المودريتور</th><th>المبلغ</th><th>طريقة الدفع</th><th>ملاحظات</th></tr>`;
+      db.modPayouts.forEach(p => {
+        html += `<tr><td>${p.date}</td><td>${escapeHtml(getModeratorName(p.moderatorId))}</td><td>${p.amount}</td><td>${escapeHtml(p.method)}</td><td>${escapeHtml(p.notes||'')}</td></tr>`;
       });
       html += `</table></body></html>`;
 
@@ -1903,6 +2509,7 @@ function doPost(e) {
       db.orders = [];
       db.ads = [];
       db.payouts = [];
+      db.modPayouts = [];
       db.campaigns = [{ id: DEFAULT_CAMP_ID, name: 'الحملة الأساسية', date: todayISO(), status: 'active' }];
       db.settings.activeCampaignId = DEFAULT_CAMP_ID;
       saveDB();
@@ -1916,15 +2523,18 @@ function doPost(e) {
     function renderAll() {
       populateCampaignDropdowns();
       populateDesignerDropdowns();
+      populateModeratorDropdowns();
       renderDashboard();
       renderOrders();
       renderDesigners();
+      renderModerators();
       renderAds();
     }
 
     window.addEventListener('DOMContentLoaded', () => {
       loadDB();
       renderAll();
+      loadModeratorIntoCalc();
       if (sessionStorage.getItem(AUTH_KEY) === '1') {
         document.getElementById('loginScreen').style.display = 'none';
         if (db.settings.cloudUrl) syncPullFromCloud(false);
