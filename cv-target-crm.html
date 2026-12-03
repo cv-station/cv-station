@@ -383,6 +383,74 @@
       .modal-box { padding: 15px; border-radius: 16px; }
       .money-cell strong { font-size: 0.8rem; }
     }
+
+    /* ===== PRO LAYER: premium visual upgrade ===== */
+    :root { --glass: rgba(255,255,255,.72); --ring: 0 0 0 4px rgba(0,168,232,.18); --ease: cubic-bezier(.22,1,.36,1); }
+    html[data-theme="dark"] { --glass: rgba(12,27,56,.72); }
+    body { background:
+      radial-gradient(900px 420px at 85% -5%, rgba(0,168,232,.13), transparent 60%),
+      radial-gradient(700px 380px at 5% 0%, rgba(124,58,237,.09), transparent 60%), var(--bg-main); background-attachment: fixed; }
+    ::-webkit-scrollbar { width: 9px; height: 9px; } ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 9px; }
+    .login-screen { background: #040b1a; overflow: hidden; }
+    .login-screen::before, .login-screen::after { content:""; position:absolute; width:62vmax; height:62vmax; border-radius:50%; filter: blur(70px); opacity:.55; animation: drift 14s ease-in-out infinite alternate; }
+    .login-screen::before { background: radial-gradient(circle,#0047b3,transparent 62%); top:-25vmax; right:-15vmax; }
+    .login-screen::after { background: radial-gradient(circle,#00a8e8,transparent 62%); bottom:-30vmax; left:-20vmax; animation-delay:-6s; }
+    @keyframes drift { to { transform: translate(6vmax,4vmax) scale(1.15); } }
+    .login-card { position:relative; z-index:1; background: var(--glass); backdrop-filter: blur(22px) saturate(160%); border:1px solid rgba(255,255,255,.35); animation: rise .7s var(--ease); }
+    @keyframes rise { from { opacity:0; transform: translateY(24px) scale(.96); } }
+    .login-logo { animation: pulseRing 3s ease-in-out infinite; }
+    @keyframes pulseRing { 0%,100% { box-shadow:0 0 0 0 rgba(0,168,232,.45);} 50% { box-shadow:0 0 0 14px rgba(0,168,232,0);} }
+    .topbar { background: var(--glass); backdrop-filter: blur(18px) saturate(170%); }
+    .nav-btn { position:relative; transition: .25s var(--ease); }
+    .nav-btn:hover:not(.active) { background: var(--bg-soft); color: var(--royal); }
+    .nav-btn.active { box-shadow: 0 6px 16px rgba(0,71,179,.28); }
+    .kpi-card, .card, .order-card { transition: transform .3s var(--ease), box-shadow .3s var(--ease), border-color .3s; }
+    .kpi-card:hover, .order-card:hover { transform: translateY(-4px); box-shadow: 0 18px 40px rgba(6,35,86,.16); border-color: var(--cyan); }
+    .kpi-card::after { content:""; position:absolute; inset:0; background: linear-gradient(115deg, transparent 40%, rgba(255,255,255,.22) 50%, transparent 60%); transform: translateX(120%); transition: transform .8s var(--ease); pointer-events:none; }
+    .kpi-card:hover::after { transform: translateX(-120%); }
+    .kpi-ico { width:38px; height:38px; display:grid; place-items:center; border-radius:12px; background: var(--bg-soft); }
+    .kpi-card.profit .kpi-ico, .kpi-card.profit-after-des .kpi-ico { background: rgba(255,255,255,.2); }
+    .kpi-val { letter-spacing:-.02em; font-variant-numeric: tabular-nums; }
+    .kpi-card.profit { box-shadow: 0 14px 36px rgba(0,71,179,.35); } .kpi-card.profit-after-des { box-shadow: 0 14px 36px rgba(16,185,129,.3); }
+    .order-card { border-inline-start: 5px solid var(--cyan); }
+    .order-card:has(.st-progress) { border-inline-start-color: var(--amber); } .order-card:has(.st-revision) { border-inline-start-color: var(--purple); }
+    .order-card:has(.st-done) { border-inline-start-color: var(--emerald); } .order-card:has(.st-cancelled) { border-inline-start-color: var(--danger); opacity:.8; }
+    .btn { transition: transform .2s var(--ease), box-shadow .2s, filter .2s; } .btn:active { transform: scale(.96); } .btn:hover { filter: brightness(1.06); }
+    .input:focus, select:focus, textarea:focus { box-shadow: var(--ring); }
+    .modal-box { animation: pop .35s var(--ease); } @keyframes pop { from { opacity:0; transform: translateY(18px) scale(.96); } }
+    .bar-track { height: 16px; box-shadow: inset 0 2px 6px rgba(0,0,0,.08); } .bar-seg { transition: width 1s var(--ease); }
+    .toast { background: var(--grad); animation: rise .4s var(--ease); }
+    tr { transition: background .2s; } tbody tr:hover { background: var(--bg-soft); }
+    /* insights + charts */
+    .pro-grid { display:grid; grid-template-columns: 1.7fr 1fr; gap:14px; margin-bottom:18px; } .pro-grid .card { margin:0; }
+    .pro-sub { font-size:.74rem; color:var(--text-muted); font-weight:700; }
+    .chart-wrap { direction:ltr; } .chart-wrap svg { width:100%; height:auto; display:block; overflow:visible; }
+    .chart-legend { display:flex; gap:14px; flex-wrap:wrap; font-size:.78rem; font-weight:800; margin-top:8px; }
+    .dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-inline-end:5px; }
+    .donut-wrap { display:flex; align-items:center; gap:16px; flex-wrap:wrap; justify-content:center; } .donut-wrap svg { width:150px; height:150px; flex-shrink:0; }
+    .donut-legend { display:grid; gap:6px; font-size:.8rem; font-weight:800; flex:1; min-width:130px; }
+    .insights { display:grid; grid-template-columns: repeat(auto-fit,minmax(230px,1fr)); gap:12px; margin-bottom:18px; }
+    .insight { display:flex; gap:12px; align-items:flex-start; background: var(--bg-card); border:1.5px solid var(--border); border-radius:16px; padding:14px; box-shadow: var(--shadow); animation: rise .6s var(--ease) backwards; }
+    .insight .ic { font-size:1.3rem; width:42px; height:42px; display:grid; place-items:center; border-radius:13px; flex-shrink:0; background: var(--bg-soft); }
+    .insight b { display:block; font-size:.92rem; font-weight:900; } .insight p { font-size:.76rem; color:var(--text-secondary); font-weight:700; line-height:1.5; margin-top:2px; }
+    .insight.good .ic { background: rgba(16,185,129,.15); } .insight.warn .ic { background: rgba(245,158,11,.18); } .insight.bad .ic { background: rgba(239,68,68,.15); }
+    .debt-row { display:flex; justify-content:space-between; gap:8px; padding:7px 0; border-bottom:1px dashed var(--border); font-size:.82rem; font-weight:800; } .debt-row:last-child { border:0; }
+    /* command palette */
+    .cmdk-bg { position:fixed; inset:0; z-index:5000; background: rgba(4,12,28,.6); backdrop-filter: blur(8px); display:none; align-items:flex-start; justify-content:center; padding:12vh 14px 0; }
+    .cmdk-bg.open { display:flex; }
+    .cmdk { width:100%; max-width:600px; background: var(--bg-card); border:1.5px solid var(--border); border-radius:20px; box-shadow:0 30px 80px rgba(0,0,0,.45); overflow:hidden; animation: pop .3s var(--ease); }
+    .cmdk input { border:0; border-bottom:1.5px solid var(--border); border-radius:0; padding:16px 18px; font-size:1rem; background:transparent; box-shadow:none !important; }
+    .cmdk-list { max-height:50vh; overflow:auto; padding:8px; }
+    .cmdk-item { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:12px; cursor:pointer; font-weight:800; font-size:.88rem; }
+    .cmdk-item small { margin-inline-start:auto; color:var(--text-muted); font-weight:700; }
+    .cmdk-item.sel, .cmdk-item:hover { background: var(--grad); color:#fff; } .cmdk-item.sel small, .cmdk-item:hover small { color: rgba(255,255,255,.85); }
+    .cmdk-hint { padding:8px 14px; font-size:.72rem; color:var(--text-muted); font-weight:700; border-top:1px solid var(--border); display:flex; gap:14px; }
+    .fab-search { position:fixed; bottom:84px; left:16px; z-index:1400; width:50px; height:50px; border-radius:16px; border:0; background:var(--grad); color:#fff; font-size:1.3rem; cursor:pointer; box-shadow:0 12px 28px rgba(0,71,179,.4); transition:.25s var(--ease); }
+    .fab-search:hover { transform: translateY(-3px) rotate(-6deg); }
+    @media (min-width: 821px) { .fab-search { bottom:24px; } }
+    @media (max-width: 900px) { .pro-grid { grid-template-columns: 1fr; } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
   </style>
 </head>
 <body>
@@ -511,6 +579,19 @@
           <div class="kpi-val" style="color:var(--cyan);" id="kpiActiveTasks">0</div>
           <div class="kpi-sub" id="kpiDoneTasks">تم تسليمها: 0</div>
         </div>
+      </div>
+
+      <!-- PRO: insights & charts -->
+      <div class="insights" id="proInsights"></div>
+      <div class="pro-grid">
+        <div class="card"><div class="card-title"><span>📈 المبيعات مقابل الإعلانات (آخر 14 يوم)</span><span class="pro-sub" id="trendTotal"></span></div>
+          <div class="chart-wrap" id="trendChart"></div>
+          <div class="chart-legend"><span><i class="dot" style="background:var(--royal)"></i>المبيعات</span><span><i class="dot" style="background:var(--danger)"></i>الإعلانات</span></div></div>
+        <div class="card"><div class="card-title"><span>🎯 حالة الأوردرات</span></div><div class="donut-wrap" id="statusDonut"></div></div>
+      </div>
+      <div class="pro-grid" style="grid-template-columns:1fr 1fr">
+        <div class="card"><div class="card-title"><span>🏆 أفضل الخدمات إيراداً</span></div><div id="topServices"></div></div>
+        <div class="card"><div class="card-title"><span>⏳ أعلى مديونيات العملاء</span></div><div id="topDebtors"></div></div>
       </div>
 
       <!-- Visual Profit Breakdown -->
@@ -2601,6 +2682,123 @@ function doPost(e) {
         if (db.settings.cloudUrl) syncPullFromCloud(false);
       }
     });
+
+    /* ===== PRO LAYER: charts, insights, count-up, command palette ===== */
+    (function () {
+      const $ = id => document.getElementById(id);
+      const num = n => Number(n || 0);
+      const short = n => n >= 1e6 ? (n/1e6).toFixed(1) + 'M' : n >= 1e3 ? (n/1e3).toFixed(1) + 'K' : String(Math.round(n));
+      const ST_COL = { new:'#00a8e8', progress:'#f59e0b', revision:'#7c3aed', done:'#10b981', cancelled:'#ef4444' };
+
+      function countUp() {
+        document.querySelectorAll('.kpi-val').forEach(el => {
+          const m = el.textContent.match(/^(-?[\d,]+(?:\.\d+)?)(.*)$/); if (!m) return;
+          const to = parseFloat(m[1].replace(/,/g, '')), suffix = m[2], from = num(el.dataset.v);
+          if (from === to) return; el.dataset.v = to;
+          const t0 = performance.now(), dur = 900;
+          (function tick(t) {
+            const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 4);
+            el.textContent = Math.round(from + (to - from) * e).toLocaleString('en-US') + suffix;
+            if (p < 1) requestAnimationFrame(tick);
+          })(t0);
+        });
+      }
+
+      function trend(orders, ads) {
+        const days = [], today = new Date();
+        for (let i = 13; i >= 0; i--) { const d = new Date(today); d.setDate(d.getDate() - i);
+          days.push(d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0')); }
+        const s = days.map(d => orders.filter(o => o.date === d).reduce((a,o) => a + num(o.price), 0));
+        const a = days.map(d => ads.filter(x => x.date === d).reduce((t,x) => t + num(x.amount), 0));
+        const W = 640, H = 220, P = 30, max = Math.max(...s, ...a, 1);
+        const X = i => P + i * (W - P * 2) / 13, Y = v => H - 26 - (v / max) * (H - 56);
+        const line = arr => arr.map((v,i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1)).join(' ');
+        const grid = [0, .5, 1].map(f => `<line x1="${P}" x2="${W-P}" y1="${Y(max*f)}" y2="${Y(max*f)}" stroke="var(--border)" stroke-dasharray="4 5"/><text x="${P-6}" y="${Y(max*f)+4}" text-anchor="end" font-size="10" fill="var(--text-muted)">${short(max*f)}</text>`).join('');
+        const lbl = days.map((d,i) => i % 2 === 0 ? `<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="10" fill="var(--text-muted)">${d.slice(8)}</text>` : '').join('');
+        const dots = s.map((v,i) => `<circle cx="${X(i)}" cy="${Y(v)}" r="4" fill="var(--bg-card)" stroke="var(--royal)" stroke-width="2.5"><title>${days[i]} — مبيعات: ${v.toLocaleString('en-US')} | إعلانات: ${a[i].toLocaleString('en-US')}</title></circle>`).join('');
+        $('trendTotal').textContent = 'إجمالي الفترة: ' + fmtMoney(s.reduce((x,y) => x + y, 0));
+        $('trendChart').innerHTML = `<svg viewBox="0 0 ${W} ${H}"><defs><linearGradient id="gS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0047b3" stop-opacity=".38"/><stop offset="1" stop-color="#0047b3" stop-opacity="0"/></linearGradient></defs>${grid}${lbl}
+          <path d="${line(s)} L${X(13)} ${H-26} L${X(0)} ${H-26} Z" fill="url(#gS)"/><path d="${line(s)}" fill="none" stroke="#0047b3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="${line(a)}" fill="none" stroke="#ef4444" stroke-width="2.5" stroke-dasharray="6 5" stroke-linecap="round"/>${dots}</svg>`;
+      }
+
+      function donut(all) {
+        const cnt = {}; all.forEach(o => cnt[o.status] = (cnt[o.status] || 0) + 1);
+        const total = all.length, R = 52, C = 2 * Math.PI * R; let off = 0;
+        const arcs = Object.keys(STATUS_MAP).filter(k => cnt[k]).map(k => { const len = cnt[k] / total * C;
+          const el = `<circle cx="70" cy="70" r="${R}" fill="none" stroke="${ST_COL[k]}" stroke-width="16" stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-off}" transform="rotate(-90 70 70)" stroke-linecap="butt"><title>${STATUS_MAP[k].label}: ${cnt[k]}</title></circle>`; off += len; return el; }).join('');
+        $('statusDonut').innerHTML = total ? `<svg viewBox="0 0 140 140"><circle cx="70" cy="70" r="${R}" fill="none" stroke="var(--bg-soft)" stroke-width="16"/>${arcs}<text x="70" y="68" text-anchor="middle" font-size="24" font-weight="900" fill="var(--text-primary)">${total}</text><text x="70" y="86" text-anchor="middle" font-size="10" font-weight="700" fill="var(--text-muted)">أوردر</text></svg>
+          <div class="donut-legend">${Object.keys(STATUS_MAP).filter(k => cnt[k]).map(k => `<span><i class="dot" style="background:${ST_COL[k]}"></i>${STATUS_MAP[k].label} <b style="float:left">${cnt[k]}</b></span>`).join('')}</div>`
+          : '<div class="pro-sub" style="padding:20px">مفيش أوردرات لسه</div>';
+      }
+
+      function lists(live) {
+        const bySvc = {}; live.forEach(o => { const k = (o.service || '—').trim(); bySvc[k] = (bySvc[k] || 0) + num(o.price); });
+        const top = Object.entries(bySvc).sort((a,b) => b[1] - a[1]).slice(0, 5), mx = top[0] ? top[0][1] : 1;
+        $('topServices').innerHTML = top.length ? top.map(([k,v]) => `<div style="margin-bottom:11px"><div class="debt-row" style="border:0;padding:0 0 4px"><span>${escapeHtml(k)}</span><span>${fmtMoney(v)}</span></div><div class="bar-track" style="height:8px;margin:0"><div class="bar-seg" style="width:${v/mx*100}%;background:var(--grad)"></div></div></div>`).join('') : '<div class="pro-sub">لا بيانات</div>';
+        const debt = {}; live.forEach(o => { const r = num(o.price) - num(o.paid); if (r > 0) debt[o.client] = (debt[o.client] || 0) + r; });
+        const dl = Object.entries(debt).sort((a,b) => b[1] - a[1]).slice(0, 5);
+        $('topDebtors').innerHTML = dl.length ? dl.map(([k,v]) => `<div class="debt-row"><span>👤 ${escapeHtml(k)}</span><span style="color:var(--amber)">${fmtMoney(v)}</span></div>`).join('') : '<div class="pro-sub">🎉 كل العملاء مسددين</div>';
+      }
+
+      function insights(live, ads) {
+        const sales = live.reduce((s,o) => s + num(o.price), 0), coll = live.reduce((s,o) => s + num(o.paid), 0), adSum = ads.reduce((s,a) => s + num(a.amount), 0);
+        const out = [], rate = sales ? Math.round(coll / sales * 100) : 0, roas = adSum ? sales / adSum : 0;
+        const open = live.filter(o => ['new','progress','revision'].includes(o.status)).length, rev = live.filter(o => o.status === 'revision').length;
+        out.push({ c: rate >= 80 ? 'good' : rate >= 50 ? 'warn' : 'bad', i: '💳', t: `نسبة التحصيل ${rate}%`, p: rate >= 80 ? 'تحصيل ممتاز، التدفق النقدي سليم.' : 'فيه فلوس معلّقة عند العملاء — تابع أعلى المديونيات تحت.' });
+        out.push(adSum ? { c: roas >= 3 ? 'good' : roas >= 1.5 ? 'warn' : 'bad', i: '🚀', t: `عائد الإعلان ${roas.toFixed(1)}x`, p: `كل 1 جنيه إعلان رجّع ${roas.toFixed(1)} جنيه مبيعات.` } : { c: 'warn', i: '📣', t: 'مفيش إعلانات مسجّلة', p: 'سجّل مصاريف الإعلان عشان يتحسب العائد وتكلفة العميل.' });
+        out.push({ c: open > 8 ? 'warn' : 'good', i: '⚡', t: `${open} تاسك مفتوح`, p: rev ? `منهم ${rev} في مرحلة التعديل — راجعهم الأول.` : 'مفيش تعديلات معلّقة، الشغل ماشي سلس.' });
+        const avg = live.length ? Math.round(sales / live.length) : 0;
+        out.push({ c: 'good', i: '🧾', t: `متوسط الأوردر ${avg.toLocaleString('en-US')}`, p: 'ارفعه بباقات مجمّعة وخدمات إضافية (Upsell).' });
+        $('proInsights').innerHTML = out.map((x,k) => `<div class="insight ${x.c}" style="animation-delay:${k*70}ms"><div class="ic">${x.i}</div><div><b>${x.t}</b><p>${x.p}</p></div></div>`).join('');
+      }
+
+      function enhance() {
+        try {
+          const period = $('dashPeriod').value, base = filterByCampaign(db.orders).filter(o => o.status !== 'cancelled');
+          const live = base.filter(o => isInPeriod(o.date, period)), ads = filterByCampaign(db.ads).filter(a => isInPeriod(a.date, period));
+          insights(live, ads); trend(base, filterByCampaign(db.ads)); donut(filterByCampaign(db.orders)); lists(live); countUp();
+        } catch (e) { console.warn('pro layer', e); }
+      }
+      const _rd = renderDashboard; renderDashboard = function () { _rd.apply(this, arguments); enhance(); };
+
+      /* Command palette (Ctrl/Cmd+K or "/") */
+      const bg = document.createElement('div'); bg.className = 'cmdk-bg';
+      bg.innerHTML = '<div class="cmdk"><input id="cmdkInput" class="input" placeholder="🔎 ابحث عن عميل، رقم، خدمة… أو اكتب أمر" autocomplete="off"/><div class="cmdk-list" id="cmdkList"></div><div class="cmdk-hint"><span>↑↓ تنقّل</span><span>Enter فتح</span><span>Esc إغلاق</span></div></div>';
+      document.body.appendChild(bg);
+      const fab = document.createElement('button'); fab.className = 'fab-search'; fab.title = 'بحث سريع (Ctrl+K)'; fab.textContent = '🔎'; document.body.appendChild(fab);
+      let items = [], sel = 0;
+      const actions = [
+        { t: '➕ أوردر جديد', s: 'إجراء', f: () => openOrderModal() }, { t: '📊 الرئيسية', s: 'تنقّل', f: () => switchView('dashboard') },
+        { t: '📋 المبيعات والتاسكات', s: 'تنقّل', f: () => switchView('orders') }, { t: '👨‍💻 حساب المصممين', s: 'تنقّل', f: () => switchView('designers') },
+        { t: '🎧 حساب المودريتور', s: 'تنقّل', f: () => switchView('moderators') }, { t: '📣 الإعلانات والمصاريف', s: 'تنقّل', f: () => switchView('ads') },
+        { t: '⚙️ الإعدادات والسحابة', s: 'تنقّل', f: () => switchView('settings') }, { t: '🌙 تبديل الوضع الليلي', s: 'إجراء', f: () => toggleTheme() }
+      ];
+      function paint() {
+        const q = $('cmdkInput').value.trim().toLowerCase();
+        const found = q ? db.orders.filter(o => [o.client, o.phone, o.service, o.notes].join(' ').toLowerCase().includes(q)).slice(0, 8).map(o => ({ t: `👤 ${o.client} — ${o.service}`, s: `${fmtMoney(o.price)} • ${(STATUS_MAP[o.status] || {}).label || ''}`, f: () => openOrderModal(o.id) })) : [];
+        items = found.concat(actions.filter(a => !q || a.t.toLowerCase().includes(q))); sel = Math.min(sel, Math.max(0, items.length - 1));
+        $('cmdkList').innerHTML = items.length ? items.map((x,i) => `<div class="cmdk-item ${i === sel ? 'sel' : ''}" data-i="${i}">${escapeHtml(x.t)}<small>${escapeHtml(x.s)}</small></div>`).join('') : '<div class="pro-sub" style="padding:18px;text-align:center">مفيش نتائج</div>';
+      }
+      const open = () => { bg.classList.add('open'); $('cmdkInput').value = ''; sel = 0; paint(); setTimeout(() => $('cmdkInput').focus(), 30); };
+      const close = () => bg.classList.remove('open');
+      const run = i => { const x = items[i]; if (x) { close(); x.f(); } };
+      fab.onclick = open; bg.addEventListener('mousedown', e => { if (e.target === bg) close(); });
+      $('cmdkList').addEventListener('click', e => { const it = e.target.closest('.cmdk-item'); if (it) run(+it.dataset.i); });
+      $('cmdkInput').addEventListener('input', () => { sel = 0; paint(); });
+      document.addEventListener('keydown', e => {
+        const typing = /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '');
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); bg.classList.contains('open') ? close() : open(); }
+        else if (e.key === '/' && !typing && sessionStorage.getItem(AUTH_KEY) === '1') { e.preventDefault(); open(); }
+        else if (bg.classList.contains('open')) {
+          if (e.key === 'Escape') close();
+          else if (e.key === 'ArrowDown') { e.preventDefault(); sel = (sel + 1) % Math.max(1, items.length); paint(); }
+          else if (e.key === 'ArrowUp') { e.preventDefault(); sel = (sel - 1 + items.length) % Math.max(1, items.length); paint(); }
+          else if (e.key === 'Enter') { e.preventDefault(); run(sel); }
+        }
+      });
+      renderDashboard();
+    })();
   </script>
 </body>
 </html>
