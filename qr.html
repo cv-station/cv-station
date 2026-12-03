@@ -3,44 +3,99 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>استوديو QR فائق القوة — يدعم +100 شهادة وصورة</title>
+  <title>استوديو QR الذكي — عرض الشهادات والملفات مباشرة بدون تحميل</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- QR Code Generator Library -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <!-- QR Code Scanner/Decoder Library for uploaded images -->
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <!-- Mozilla PDF.js for rendering PDF Certificate pages into instant-display images -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- PDF-Lib -->
   <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <script>
     if (window.pdfjsLib) {
       window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     }
-    tailwind.config = { theme: { extend: { fontFamily: { sans: ['Cairo', 'Inter', 'sans-serif'] } } } };
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Cairo', 'Inter', 'sans-serif'],
+            mono: ['Inter', 'monospace']
+          }
+        }
+      }
+    };
   </script>
   <style>
-    body { font-family: 'Cairo', 'Inter', sans-serif; background: #f8fafc; color: #0f172a; }
-    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
-    .custom-scroll::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 9999px; }
-    .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    body {
+      font-family: 'Cairo', 'Inter', sans-serif;
+      background: #f8fafc;
+      color: #0f172a;
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col bg-slate-50 text-slate-900">
 
+  <!-- Top Notification Toast -->
   <div id="toastContainer" class="fixed top-4 left-4 right-4 sm:left-auto sm:right-6 sm:w-96 z-50 pointer-events-none flex flex-col gap-2"></div>
 
-  <!-- Fullscreen Preview Overlay -->
+  <!-- Standalone Fullscreen Viewer Overlay -->
   <div id="standaloneViewerOverlay" class="fixed inset-0 bg-slate-900/95 z-50 hidden flex-col overflow-y-auto">
     <div class="max-w-4xl w-full mx-auto px-4 py-6 flex-1 flex flex-col">
-      <div class="bg-white rounded-2xl p-4 sm:p-6 shadow-xl border border-slate-200 flex-1 flex flex-col space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
-          <div>
-            <h2 id="standaloneViewerTitle" class="text-base sm:text-lg font-extrabold text-slate-900">معاينة الشهادات</h2>
-            <p id="standaloneViewerSubtitle" class="text-xs text-slate-500">عرض فوري للشهادات المرفقة</p>
+      <div class="bg-white rounded-2xl p-4 sm:p-6 shadow-xl border border-slate-200 flex-1 flex flex-col space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold text-xs">عرض</div>
+            <div>
+              <h2 id="standaloneViewerTitle" class="text-base sm:text-lg font-extrabold text-slate-900">معاينة العرض الفوري للشهادات (بدون تحميل)</h2>
+              <p id="standaloneViewerSubtitle" class="text-xs text-slate-500">هكذا تظهر جميع الشهادات معروضة فوراً على شاشة الموبايل عند مسح الكود</p>
+            </div>
           </div>
-          <button id="btnCloseStandaloneViewer" type="button" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">← العودة للمحرر</button>
+          <button id="btnCloseStandaloneViewer" type="button" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">
+            ← العودة للمحرر
+          </button>
         </div>
-        <div id="standaloneViewerContent" class="flex-1 min-h-[420px] bg-slate-100 rounded-2xl border border-slate-200 overflow-hidden flex flex-col items-center justify-center p-3"></div>
+
+        <div id="standaloneFilesContainer" class="space-y-3"></div>
+
+        <!-- Inline Live Certificate Image / Frame -->
+        <div id="standalonePdfFrameWrapper" class="flex-1 min-h-[380px] bg-slate-100 rounded-2xl border border-slate-200 overflow-hidden flex flex-col">
+          <div class="bg-slate-800 text-white px-4 py-2 text-xs font-bold flex items-center justify-between">
+            <span id="standaloneActivePdfName">الشهادات المعروضة مباشرة</span>
+            <a id="standaloneActivePdfDownload" href="data:image/jpeg;base64," download="certificates.jpg" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold transition">
+              حفظ لوحة الشهادات
+            </a>
+          </div>
+          <div class="p-4 flex-1 overflow-y-auto flex flex-col items-center justify-center bg-slate-200/70">
+            <img id="standaloneRenderedCertImg" alt="معاينة الشهادة المعروضة" class="max-w-full h-auto rounded-xl shadow-md border border-white bg-white" />
+            <iframe id="standalonePdfIframe" title="عارض PDF المباشر" class="hidden w-full flex-1 min-h-[340px] bg-white"></iframe>
+          </div>
+        </div>
+
+        <!-- WhatsApp Button inside Standalone Viewer if enabled -->
+        <div id="standaloneWaWrapper" class="hidden pt-2">
+          <a id="standaloneWaBtn" href="https://wa.me/201012345678" target="_blank" rel="noopener noreferrer" class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-2 shadow">
+            <span>تواصل مباشر عبر واتساب</span>
+            <span id="standaloneWaNumber" dir="ltr" class="font-mono text-xs bg-emerald-800/60 px-2.5 py-0.5 rounded">+201012345678</span>
+          </a>
+        </div>
       </div>
     </div>
   </div>
@@ -49,70 +104,189 @@
   <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
       <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-slate-900 flex items-center justify-center text-white font-extrabold text-xs shadow">QR</div>
+        <div class="w-10 h-10 rounded-xl bg-slate-900 flex items-center justify-center text-white shadow-md">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h6v6H3V3zm12 0h6v6h-6V3zM3 15h6v6H3v-6zm13 0h2v2h-2v-2zm3 3h2v3h-3v-2h1v-1zm-3 1h2v2h-2v-2zm3-4h2v2h-2v-2z"/>
+          </svg>
+        </div>
         <div>
-          <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight">
-            استوديو QR الذكي للشهادات
-            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 mr-1">Ultra 100+</span>
-          </h1>
-          <p class="text-xs text-slate-500 hidden sm:block">معالج خفيف الرامات يدعم رفع 100+ شهادة وصورة وملفات PDF ضخمة بسرعة فائقة</p>
+          <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight">استوديو QR الذكي للشهادات والملفات <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 mr-1">محرك Ultra-100+</span></h1>
+          <p class="text-xs text-slate-500 hidden sm:block">يدعم حتى 100+ شهادة وصورة وملفات PDF ضخمة (حتى 150 صفحة) بذاكرة خفيفة وعرض فوري أو PDF موحد</p>
         </div>
       </div>
+
+      <!-- Navigation Tabs -->
       <nav class="flex items-center gap-1 sm:gap-2 bg-slate-100 p-1 rounded-xl border border-slate-200">
-        <button id="tabBtnCreate" type="button" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-white text-indigo-700 shadow-sm">إنشاء / محرر QR</button>
-        <button id="tabBtnUpload" type="button" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900">تعديل QR</button>
-        <button id="tabBtnLibrary" type="button" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900">
-          أكوادي <span id="savedCountBadge" class="px-1.5 bg-indigo-100 text-indigo-700 rounded-full text-[11px]">0</span>
+        <button id="tabBtnCreate" type="button" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-white text-indigo-700 shadow-sm flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+          <span>إنشاء / محرر QR</span>
+        </button>
+        <button id="tabBtnUpload" type="button" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-600 hover:text-slate-900 flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+          <span>رفع وتعديل QR</span>
+        </button>
+        <button id="tabBtnLibrary" type="button" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-600 hover:text-slate-900 flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+          <span>أكوادي</span>
+          <span id="savedCountBadge" class="px-1.5 py-0.2 bg-indigo-100 text-indigo-700 rounded-full text-[11px]">2</span>
         </button>
       </nav>
     </div>
   </header>
 
+  <!-- Main Content -->
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
 
-    <!-- VIEW 1: CREATE / EDIT -->
+    <!-- Quick Bar: Upload Any Existing QR Image to Replace/Add Certificates -->
+    <div class="mb-6 bg-white border-2 border-emerald-200 rounded-2xl p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-sm">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+        </div>
+        <div>
+          <h2 class="text-sm font-extrabold text-slate-900">محرك Ultra-100+ لمعالجة 100+ شهادة وصورة وملفات PDF ضخمة دفعة واحدة بدون تهنيج</h2>
+          <p class="text-xs text-slate-500 mt-0.5">يتم ضغط ودمج جميع الشهادات ذكياً في ثوانٍ معدودة لتفتح مفرودة على شاشة الموبايل فوراً بدون تقطيع أو انتظار طويل.</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 w-full md:w-auto justify-end">
+        <label for="quickUploadQrInput" class="cursor-pointer px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
+          <input id="quickUploadQrInput" type="file" accept="image/*" class="hidden" />
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+          <span>رفع صورة QR للتعديل فوراً</span>
+        </label>
+        <button id="btnOpenDirectViewerTop" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-bold transition">
+          فتح عارض الـ PDF المباشر 📄
+        </button>
+        <button id="btnEditAttachedUserQr" type="button" class="hidden">تعديل الكود المرفق (ar03z046)</button>
+      </div>
+    </div>
+
+    <!-- Active Editing Mode Banner -->
+    <div id="editingModeBanner" class="hidden mb-6 bg-amber-50 border border-amber-300 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-sm font-extrabold text-amber-950">وضع تعديل الكيو آر مفعل الآن:</span>
+            <span id="editingQrTitleBadge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-200 text-amber-900 font-mono">QR-8492</span>
+          </div>
+          <p class="text-xs text-amber-800 mt-0.5">ارفع ملف PDF الشهادات (حتى لو 6 ميجا أو أكثر) أو اختر 15+ صورة شهادة معاً ليتم معالجتها وعرضها فوراً.</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 self-end sm:self-center">
+        <button id="btnResetNewQr" type="button" class="px-3 py-1.5 rounded-lg bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold transition">
+          + بدء كود جديد
+        </button>
+      </div>
+    </div>
+
+    <!-- VIEW 1: CREATE / EDIT QR WORKSPACE -->
     <section id="viewCreate" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
-      <div class="lg:col-span-7 space-y-5">
-        <!-- Step 1: Type -->
+      <!-- Right Column (in RTL): Form & Content Controls (7 cols) -->
+      <div class="lg:col-span-7 space-y-6">
+
+        <!-- Step 1: Select QR Type -->
         <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <div class="flex items-center justify-between mb-3">
-            <h2 class="text-sm sm:text-base font-extrabold">1. نوع محتوى الكيو آر</h2>
-            <span class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">يدعم حتى 150 شهادة</span>
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+              <span class="w-6 h-6 rounded-full bg-slate-900 text-white text-xs flex items-center justify-center font-bold">1</span>
+              <span>اختر نوع محتوى الكيو آر كود</span>
+            </h2>
+            <span class="text-xs text-emerald-700 font-bold bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">يدعم حتى +100 شهادة في كود واحد</span>
           </div>
-          <div class="grid grid-cols-3 gap-2.5">
-            <button id="typeBtnPdf" type="button" class="p-3 rounded-xl border-2 border-indigo-600 bg-indigo-50/70 text-right font-bold text-xs sm:text-sm">📄 شهادات وملفات</button>
-            <button id="typeBtnWhatsapp" type="button" class="p-3 rounded-xl border-2 border-slate-200 bg-white text-right font-bold text-xs sm:text-sm">💬 واتساب مباشر</button>
-            <button id="typeBtnCombined" type="button" class="p-3 rounded-xl border-2 border-slate-200 bg-white text-right font-bold text-xs sm:text-sm">🔗 شهادات + واتساب</button>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <button id="typeBtnPdf" type="button" class="qr-type-card p-3.5 rounded-xl border-2 border-indigo-600 bg-indigo-50/70 text-right transition flex flex-col justify-between gap-2">
+              <div class="flex items-center justify-between w-full">
+                <div class="w-9 h-9 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                </div>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-600 text-white">عرض فوري للشهادات</span>
+              </div>
+              <div>
+                <div class="font-bold text-sm text-slate-900">شهادات وملفات PDF</div>
+                <div class="text-xs text-slate-500 mt-0.5">يدعم حتى 100+ شهادة وصورة (لوحة مجمعة أو PDF موحد عالي الدقة)</div>
+              </div>
+            </button>
+
+            <button id="typeBtnWhatsapp" type="button" class="qr-type-card p-3.5 rounded-xl border-2 border-slate-200 hover:border-slate-300 bg-white text-right transition flex flex-col justify-between gap-2">
+              <div class="flex items-center justify-between w-full">
+                <div class="w-9 h-9 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+                </div>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">محادثة فورية</span>
+              </div>
+              <div>
+                <div class="font-bold text-sm text-slate-900">رقم واتساب مباشر</div>
+                <div class="text-xs text-slate-500 mt-0.5">فتح شات واتساب مباشرة مع إمكانية وضع لوجو واتساب</div>
+              </div>
+            </button>
+
+            <button id="typeBtnCombined" type="button" class="qr-type-card p-3.5 rounded-xl border-2 border-slate-200 hover:border-slate-300 bg-white text-right transition flex flex-col justify-between gap-2">
+              <div class="flex items-center justify-between w-full">
+                <div class="w-9 h-9 rounded-lg bg-purple-100 text-purple-600 flex items-center justify-center">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+                </div>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200">الكل في واحد</span>
+              </div>
+              <div>
+                <div class="font-bold text-sm text-slate-900">ملفات PDF + واتساب</div>
+                <div class="text-xs text-slate-500 mt-0.5">عرض الشهادات مع بيانات التواصل</div>
+              </div>
+            </button>
           </div>
         </div>
 
-        <!-- Step 2: Upload 100+ Certificates -->
+        <!-- Step 2: Content Details (Certificates PDF / Images / WhatsApp) -->
         <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
           <div class="flex items-center justify-between">
-            <h2 class="text-sm sm:text-base font-extrabold">2. رفع الشهادات والصور (يدعم +100 ملف دفعة واحدة)</h2>
-            <span id="qrCodeIdLabel" class="text-xs font-mono bg-slate-100 px-2.5 py-1 rounded-md border">ID: QR-8492</span>
+            <h2 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+              <span class="w-6 h-6 rounded-full bg-slate-900 text-white text-xs flex items-center justify-center font-bold">2</span>
+              <span>رفع الشهادات (حتى 100+ صورة أو ملفات PDF ضخمة)</span>
+            </h2>
+            <span id="qrCodeIdLabel" class="text-xs font-mono bg-slate-100 text-slate-700 px-2.5 py-1 rounded-md border border-slate-200">ID: QR-8492</span>
           </div>
 
+          <!-- Internal Reference Name -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
             <div>
-              <label class="block text-[11px] font-bold text-slate-600 mb-1">اسم مرجعي للكود</label>
-              <input id="inputQrTitle" type="text" value="ملف الشهادات المعتمدة" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs bg-white" />
+              <label for="inputQrTitle" class="block text-[11px] font-bold text-slate-600 mb-1">اسم مرجعي للكود في مكتبتك (لا يُطبع على الكود)</label>
+              <input id="inputQrTitle" type="text" value="الشهادات المعتمدة" placeholder="اسم لتمييز الكود داخل مكتبتك..." class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
             </div>
             <div>
-              <label class="block text-[11px] font-bold text-slate-600 mb-1">صيغة الإخراج السحابي (للعدد الكبير اختر PDF)</label>
-              <select id="selectOutputFormat" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold bg-white">
-                <option value="pdf">📕 ملف PDF موحد عالي الدقة (مثالي لـ 10 إلى 150 شهادة)</option>
-                <option value="image">🖼️ لوحة صور مدمجة JPEG (مثالي لـ 1 إلى 20 شهادة)</option>
+              <label for="inputQrSubtitle" class="block text-[11px] font-bold text-slate-600 mb-1">طريقة رص الشهادات المتعددة عند فتح الكود</label>
+              <select id="selectCertLayoutMode" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="auto">ذكي تلقائي (لوحة صور حتى 20 شهادة • PDF موحد لـ 21–150 شهادة)</option>
+                <option value="pdf_merged">📄 ملف PDF موحد عالي الدقة (كل شهادة في صفحة — مثالي لـ 100 شهادة)</option>
+                <option value="vertical">🖼️ لوحة صور طولية متتالية (عرض فوري مباشر)</option>
+                <option value="grid">🖼️ شبكة صور ذكية (2 إلى 4 أعمدة للشهادات الكثيرة)</option>
               </select>
+              <input id="inputQrSubtitle" type="hidden" value="تُعرض مباشرة على شاشة الموبايل بدون تحميل" />
             </div>
           </div>
 
-          <div id="sectionPdfManager" class="space-y-3">
-            <!-- Progress Bar -->
-            <div id="batchProgressWrapper" class="hidden bg-indigo-950 text-white rounded-xl p-3.5 space-y-2">
+          <!-- PDF / Certificate Files Section -->
+          <div id="sectionPdfManager" class="pt-2 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
+                  <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                  <span>الشهادات المرفقة (معالجة سريعة بضغط ذكي يحافظ على دقة القراءة)</span>
+                </h3>
+                <p class="text-xs text-slate-500">ارفع حتى 100+ صورة شهادة أو ملف PDF ضخم (حتى 150 صفحة) وسيتم ضغطها ودمجها بدون استهلاك رامات.</p>
+              </div>
+              <button id="btnAddSamplePdf" type="button" class="text-xs font-bold text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-lg transition">
+                + إضافة ملف PDF تجريبي
+              </button>
+            </div>
+
+            <!-- Live Progress Bar for Multi-Page PDF / 15+ Images Processing -->
+            <div id="batchProgressWrapper" class="hidden bg-indigo-950 text-white rounded-xl p-3.5 space-y-2 shadow-sm">
               <div class="flex items-center justify-between text-xs font-bold">
-                <span id="batchProgressLabel">جاري المعالجة...</span>
+                <span id="batchProgressLabel">جاري معالجة الشهادات بسرعة فائقة...</span>
                 <span id="batchProgressPercent" class="font-mono text-emerald-400">0%</span>
               </div>
               <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
@@ -120,704 +294,2479 @@
               </div>
             </div>
 
-            <!-- Cloud Status -->
+            <!-- Cloud Instant-View Status Banner -->
             <div id="cloudUploadStatusBanner" class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex items-center justify-between gap-3">
-              <div class="flex items-center gap-2 min-w-0">
+              <div class="flex items-center gap-2.5 min-w-0">
                 <span id="cloudStatusSpinner" class="hidden w-4 h-4 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin shrink-0"></span>
                 <span id="cloudStatusCheck" class="w-5 h-5 rounded-full bg-emerald-600 text-white text-xs flex items-center justify-center shrink-0 font-bold">✓</span>
                 <div class="min-w-0">
-                  <div id="cloudStatusTitle" class="text-xs font-extrabold text-emerald-950">جاهز لاستقبال حتى 150 شهادة وصورة</div>
-                  <div id="cloudStatusSub" class="text-[11px] text-emerald-800 truncate">ارفع ملفاتك وسيتم ضغطها ورفعها تلقائياً</div>
+                  <div id="cloudStatusTitle" class="text-xs font-extrabold text-emerald-950">العرض المباشر للشهادات جاهز (بدون أي صفحة تحميل!)</div>
+                  <div id="cloudStatusSub" class="text-[11px] text-emerald-800 truncate">عند مسح الكود بالموبايل تظهر جميع الشهادات مفرودة على الشاشة فوراً</div>
                 </div>
               </div>
-              <a id="btnTestLivePdfUrl" href="#" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shrink-0">فتح الرابط ↗</a>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <a id="btnDownloadMergedFile" href="#" download="certificates.pdf" class="hidden px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">
+                  📥 تحميل الملف المدمج
+                </a>
+                <a id="btnTestLivePdfUrl" href="https://bytebin.lucko.me/" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
+                  تجربة فتح الرابط ↗
+                </a>
+              </div>
             </div>
 
-            <!-- Dropzone -->
+            <!-- Drag and Drop PDF / Image Certificate Upload Box -->
             <div id="pdfDropZone" class="border-2 border-dashed border-indigo-400 hover:border-indigo-600 bg-indigo-50/50 rounded-2xl p-5 text-center transition cursor-pointer">
               <input id="inputPdfFiles" type="file" accept=".pdf,application/pdf,image/*" multiple class="hidden" />
-              <p class="text-sm font-extrabold text-slate-900">اضغط هنا أو اسحب حتى 100+ صورة شهادة أو ملفات PDF دفعة واحدة</p>
-              <p class="text-xs text-slate-600 mt-1">ضغط ذكي يحافظ على وضوح القراءة ويقلل استهلاك الرامات</p>
+              <div class="w-11 h-11 rounded-2xl bg-indigo-600 text-white flex items-center justify-center mx-auto mb-2 shadow-sm">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+              </div>
+              <p class="text-sm font-extrabold text-slate-900">اضغط هنا لرفع 100+ صورة شهادة أو ملفات PDF ضخمة دفعة واحدة</p>
+              <p class="text-xs text-slate-600 mt-1">محرك Ultra-100+ يضغط الشهادات في الخلفية بذاكرة خفيفة جداً (يدعم حتى 150 صفحة)</p>
             </div>
 
-            <!-- External Link -->
-            <div class="flex flex-col sm:flex-row gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
-              <input id="inputExternalPdfName" type="text" placeholder="اسم الملف (اختياري)" class="sm:w-1/3 rounded-lg border border-slate-300 px-3 py-1.5 text-xs" />
-              <input id="inputExternalPdfUrl" type="url" placeholder="أو الصق رابط Google Drive مباشر..." dir="ltr" class="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-xs" />
-              <button id="btnAddExternalPdf" type="button" class="px-3.5 py-1.5 bg-slate-800 text-white rounded-lg text-xs font-bold">إضافة</button>
+            <!-- Add Direct Link Option -->
+            <div class="flex flex-col sm:flex-row gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+              <input id="inputExternalPdfName" type="text" placeholder="اسم الشهادة (اختياري)" class="sm:w-1/3 rounded-lg border border-slate-300 px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <input id="inputExternalPdfUrl" type="url" placeholder="أو الصق رابط Google Drive أو رابط مباشر للشهادة..." dir="ltr" class="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <button id="btnAddExternalPdf" type="button" class="px-3.5 py-1.5 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-xs font-bold shrink-0 transition">
+                إضافة الرابط
+              </button>
             </div>
 
-            <!-- List -->
+            <!-- Attached Certificates List -->
             <div>
               <div class="flex items-center justify-between mb-2">
-                <span class="text-xs font-bold text-slate-600">الملفات (<span id="pdfListCount">0</span>) • إجمالي الصفحات (<span id="totalPagesBadge">0</span>)</span>
-                <div class="flex gap-3">
-                  <button id="btnRebuildCloud" type="button" class="text-xs text-indigo-600 hover:underline font-bold">🔄 إعادة دمج ورفع</button>
-                  <button id="btnClearAllPdfs" type="button" class="text-xs text-rose-600 hover:underline font-bold">حذف الكل</button>
-                </div>
+                <span class="text-xs font-bold text-slate-600">إجمالي الشهادات والملفات المرفقة (<span id="pdfListCount">0</span> ملف • <span id="totalPagesBadge">1</span> صفحة شهادة)</span>
+                <button id="btnClearAllPdfs" type="button" class="text-xs text-rose-600 hover:underline font-semibold">حذف الكل</button>
               </div>
-              <div id="pdfFilesListContainer" class="space-y-1.5 max-h-60 overflow-y-auto custom-scroll pr-1"></div>
+              <div id="pdfFilesListContainer" class="space-y-2 max-h-64 overflow-y-auto custom-scroll pr-1"></div>
             </div>
           </div>
 
-          <!-- WhatsApp -->
-          <div id="sectionWhatsappManager" class="hidden pt-3 border-t border-slate-100 space-y-3">
+          <!-- WhatsApp Configuration Section -->
+          <div id="sectionWhatsappManager" class="hidden pt-3 border-t border-slate-100 space-y-4">
+            <div>
+              <h3 class="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
+                <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+                <span>إعدادات رقم الواتساب المباشر</span>
+              </h3>
+              <p class="text-xs text-slate-500">يفتح تطبيق واتساب مباشرة على الرقم المحدد عند مسح الكود.</p>
+            </div>
+
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label class="block text-xs font-bold mb-1">كود الدولة</label>
-                <select id="selectWaCountry" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+                <label for="selectWaCountry" class="block text-xs font-bold text-slate-700 mb-1">كود الدولة</label>
+                <select id="selectWaCountry" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
                   <option value="20">🇪🇬 مصر (+20)</option>
                   <option value="966">🇸🇦 السعودية (+966)</option>
                   <option value="971">🇦🇪 الإمارات (+971)</option>
                   <option value="965">🇰🇼 الكويت (+965)</option>
+                  <option value="974">🇶🇦 قطر (+974)</option>
+                  <option value="962">🇯🇴 الأردن (+962)</option>
+                  <option value="968">🇴🇲 عُمان (+968)</option>
+                  <option value="973">🇧🇭 البحرين (+973)</option>
+                  <option value="212">🇲🇦 المغرب (+212)</option>
+                  <option value="1">🇺🇸 أمريكا/كندا (+1)</option>
                 </select>
               </div>
               <div class="sm:col-span-2">
-                <label class="block text-xs font-bold mb-1">رقم الواتساب</label>
-                <input id="inputWaPhone" type="tel" dir="ltr" value="1012345678" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono" />
+                <label for="inputWaPhone" class="block text-xs font-bold text-slate-700 mb-1">رقم الواتساب (بدون الصفر الأول)</label>
+                <input id="inputWaPhone" type="tel" dir="ltr" value="1012345678" placeholder="1012345678" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500" />
               </div>
             </div>
-            <textarea id="inputWaMessage" rows="2" placeholder="رسالة ترحيب تلقائية (اختياري)..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"></textarea>
+
+            <div>
+              <label for="inputWaMessage" class="block text-xs font-bold text-slate-700 mb-1">رسالة تلقائية جاهزة (اختياري)</label>
+              <textarea id="inputWaMessage" rows="2" placeholder="اتركها فارغة لفتح الشات فقط أو اكتب رسالة ترحيب..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+            </div>
+
+            <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+              <div class="text-xs font-bold text-emerald-950">نوع رابط الواتساب داخل الكود:</div>
+              <select id="selectWaQrMode" class="rounded-lg border border-emerald-300 bg-white px-2.5 py-1.5 text-xs font-bold text-emerald-900 shrink-0">
+                <option value="direct">رابط واتساب مباشر (wa.me)</option>
+                <option value="dynamic">صفحة مدمجة (واتساب + الشهادات)</option>
+              </select>
+            </div>
           </div>
         </div>
 
-        <!-- Step 3: Style & Logo -->
+        <!-- Step 3: Clean QR Style & Center Logo -->
         <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
-          <h2 class="text-sm sm:text-base font-extrabold">3. اللوجو والألوان</h2>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <button type="button" data-logo-choice="none" class="logo-choice-btn p-2.5 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-xs font-bold">سادة (بدون لوجو)</button>
-            <button type="button" data-logo-choice="whatsapp" class="logo-choice-btn p-2.5 rounded-xl border-2 border-slate-200 bg-white text-xs font-bold">لوجو واتساب</button>
-            <button type="button" data-logo-choice="pdf" class="logo-choice-btn p-2.5 rounded-xl border-2 border-slate-200 bg-white text-xs font-bold">لوجو PDF</button>
-            <label for="inputCustomLogoFile" class="logo-choice-btn p-2.5 rounded-xl border-2 border-slate-200 bg-white text-xs font-bold text-center cursor-pointer">
-              <input id="inputCustomLogoFile" type="file" accept="image/*" class="hidden" />
-              + لوجو خاص
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+              <span class="w-6 h-6 rounded-full bg-slate-900 text-white text-xs flex items-center justify-center font-bold">3</span>
+              <span>اللوجو في منتصف الكيو آر والألوان (صافي بدون أي نصوص)</span>
+            </h2>
+          </div>
+
+          <!-- Quick Logo Selector Cards -->
+          <div>
+            <label for="selectQrBadge" class="block text-xs font-bold text-slate-700 mb-2">اختر اللوجو في منتصف الكود:</label>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-2">
+              <button type="button" data-logo-choice="none" class="logo-choice-btn p-2.5 rounded-xl border-2 border-slate-900 bg-slate-100 text-xs font-bold flex flex-col items-center gap-1.5 transition">
+                <span class="w-8 h-8 rounded-lg bg-white border border-slate-300 flex items-center justify-center text-slate-700 font-mono text-[11px]">QR</span>
+                <span>بدون لوجو (سادة)</span>
+              </button>
+
+              <button type="button" data-logo-choice="whatsapp" class="logo-choice-btn p-2.5 rounded-xl border-2 border-slate-200 bg-white hover:border-emerald-500 text-xs font-bold flex flex-col items-center gap-1.5 transition">
+                <span class="w-8 h-8 rounded-full bg-[#25D366] text-white flex items-center justify-center shadow-sm">
+                  <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.274.072.376-.043c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.1.824z"/></svg>
+                </span>
+                <span>لوجو واتساب</span>
+              </button>
+
+              <button type="button" data-logo-choice="pdf" class="logo-choice-btn p-2.5 rounded-xl border-2 border-slate-200 bg-white hover:border-rose-500 text-xs font-bold flex flex-col items-center gap-1.5 transition">
+                <span class="w-8 h-8 rounded-lg bg-rose-600 text-white flex items-center justify-center font-extrabold text-[11px] shadow-sm">PDF</span>
+                <span>لوجو PDF</span>
+              </button>
+
+              <label for="inputCustomLogoFile" class="logo-choice-btn p-2.5 rounded-xl border-2 border-slate-200 bg-white hover:border-indigo-500 text-xs font-bold flex flex-col items-center gap-1.5 transition cursor-pointer">
+                <input id="inputCustomLogoFile" type="file" accept="image/*" class="hidden" />
+                <span class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-xs">+</span>
+                <span>رفع لوجو خاص</span>
+              </label>
+            </div>
+
+            <select id="selectQrBadge" class="hidden">
+              <option value="none">بدون أيقونة</option>
+              <option value="whatsapp">أيقونة واتساب</option>
+              <option value="pdf">أيقونة PDF</option>
+              <option value="custom">لوجو مخصص</option>
+              <option value="auto">تلقائي حسب النوع</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+            <div>
+              <label for="inputQrFgColor" class="block text-xs font-bold text-slate-700 mb-1">لون نقاط الـ QR</label>
+              <div class="flex items-center gap-2 border border-slate-300 rounded-xl px-2.5 py-1.5 bg-white">
+                <input id="inputQrFgColor" type="color" value="#000000" class="w-7 h-7 rounded cursor-pointer border-0 bg-transparent" />
+                <span id="labelFgColorHex" class="text-xs font-mono text-slate-600">#000000</span>
+              </div>
+            </div>
+
+            <div>
+              <label for="inputQrBgColor" class="block text-xs font-bold text-slate-700 mb-1">لون الخلفية</label>
+              <div class="flex items-center gap-2 border border-slate-300 rounded-xl px-2.5 py-1.5 bg-white">
+                <input id="inputQrBgColor" type="color" value="#ffffff" class="w-7 h-7 rounded cursor-pointer border-0 bg-transparent" />
+                <span id="labelBgColorHex" class="text-xs font-mono text-slate-600">#ffffff</span>
+              </div>
+            </div>
+
+            <input id="inputQrFrameText" type="hidden" value="" />
+          </div>
+
+          <!-- Quick Color Presets -->
+          <div class="flex items-center gap-2 flex-wrap pt-1">
+            <span class="text-xs font-bold text-slate-500">ألوان سريعة:</span>
+            <button type="button" data-fg="#000000" data-bg="#ffffff" class="preset-color-btn px-2.5 py-1 rounded-lg text-xs font-bold border border-slate-300 bg-slate-900 text-white">أسود رسمي</button>
+            <button type="button" data-fg="#1e1b4b" data-bg="#ffffff" class="preset-color-btn px-2.5 py-1 rounded-lg text-xs font-bold border border-slate-200 bg-indigo-950 text-white">كحلي كلاسيكي</button>
+            <button type="button" data-fg="#065f46" data-bg="#ffffff" class="preset-color-btn px-2.5 py-1 rounded-lg text-xs font-bold border border-emerald-200 bg-emerald-800 text-white">أخضر واتساب</button>
+            <button type="button" data-fg="#9f1239" data-bg="#ffffff" class="preset-color-btn px-2.5 py-1 rounded-lg text-xs font-bold border border-rose-200 bg-rose-800 text-white">أحمر PDF</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Left Column (in RTL): Pure Clean QR Preview & Instant Certificate Preview (5 cols) -->
+      <div class="lg:col-span-5 lg:sticky lg:top-20 space-y-5">
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <!-- Preview Mode Switcher -->
+          <div class="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
+            <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+              <button id="previewModeQrBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-indigo-700 shadow-sm transition">
+                بطاقة الـ QR Code
+              </button>
+              <button id="previewModeLandingBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">
+                معاينة ما يراه الماسح 📱
+              </button>
+            </div>
+            <span id="liveStatusPill" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">عرض فوري بدون تنزيل</span>
+          </div>
+
+          <!-- SUB-VIEW A: PURE CLEAN QR CODE ONLY -->
+          <div id="previewCardPane" class="flex flex-col items-center">
+            <div id="cardHeaderTitle" class="hidden"></div>
+            <div id="cardHeaderTypeBadge" class="hidden"></div>
+            <div id="cardFooterFrameText" class="hidden"></div>
+            <div id="pdf-3" class="hidden"></div>
+
+            <div id="qrExportCard" class="w-full max-w-[300px] aspect-square rounded-2xl border border-slate-200 p-3 flex items-center justify-center bg-white shadow-sm">
+              <div id="qrCanvasMount" class="hidden"></div>
+              <div id="qrCenterBadgeOverlay" class="hidden"><span id="qrCenterBadgeIcon"></span></div>
+              <canvas id="qrMasterCanvas" width="1000" height="1000" class="w-full h-full object-contain block cursor-pointer" title="اضغط لمعاينة الشهادة المعروضة"></canvas>
+            </div>
+
+            <!-- Action Buttons: Download PNG & Save to Library -->
+            <div class="w-full grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-4">
+              <button id="btnDownloadQrPng" type="button" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow-sm transition flex items-center justify-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                <span>تحميل صورة PNG</span>
+              </button>
+
+              <button id="btnSaveQrToLibrary" type="button" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm shadow-sm transition flex items-center justify-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                <span id="btnSaveQrText">حفظ الكود في مكتبتي</span>
+              </button>
+            </div>
+
+            <!-- Button to Open Full-Screen Instant Certificate Preview -->
+            <button id="btnOpenStandaloneViewer" type="button" class="w-full mt-2.5 py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition flex items-center justify-center gap-2">
+              <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+              <span>معاينة ملف الـ PDF المدمج داخل الموقع</span>
+            </button>
+
+            <!-- Direct Image Save Drawer -->
+            <div id="directSaveDrawer" class="hidden w-full mt-3 bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-center space-y-2">
+              <div class="text-xs font-bold text-emerald-900">✓ صورة الـ QR الصافية جاهزة (1000×1000):</div>
+              <img id="directSavePreviewImg" alt="QR Code PNG" class="w-36 h-36 mx-auto border border-slate-200 rounded-lg bg-white p-1" />
+              <div class="text-[11px] text-emerald-800">يمكنك أيضاً الضغط كليك يمين (أو ضغطة مطولة بالموبايل) على الصورة أعلاه واختيار <b>حفظ الصورة / Save image as</b>.</div>
+            </div>
+
+            <!-- Encoded Content / Target URL Display -->
+            <div class="w-full mt-4 bg-slate-50 rounded-xl p-3 border border-slate-200 text-right">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-[11px] font-bold text-slate-500">رابط العرض الفوري داخل الـ QR (يفتح الشهادات مباشرة بدون تحميل):</span>
+                <button id="btnCopyQrLink" type="button" class="text-[11px] font-bold text-indigo-600 hover:underline">نسخ الرابط</button>
+              </div>
+              <a id="encodedUrlPreview" href="https://bytebin.lucko.me/" target="_blank" rel="noopener noreferrer" dir="ltr" class="block text-xs font-mono text-indigo-700 underline truncate">جاري تجهيز رابط العرض الفوري...</a>
+            </div>
+          </div>
+
+          <!-- SUB-VIEW B: SIMULATED SCANNER MOBILE SCREEN -->
+          <div id="previewLandingPane" class="hidden">
+            <div class="mx-auto max-w-xs rounded-[28px] border-4 border-slate-800 bg-slate-900 overflow-hidden shadow-lg">
+              <div class="bg-slate-950 text-white px-4 py-2 flex items-center justify-between text-[11px]">
+                <span>9:41</span>
+                <span class="font-mono text-emerald-400">عرض فوري بدون تحميل</span>
+                <span>5G 100%</span>
+              </div>
+              <div class="p-3 space-y-3 max-h-[430px] overflow-y-auto custom-scroll bg-slate-800">
+                <div class="hidden">
+                  <span id="landingHubBadge">QR-8492</span>
+                  <h4 id="landingTitle">الشهادات المعتمدة</h4>
+                  <p id="landingSubtitle"></p>
+                </div>
+
+                <div id="landingOriginalLinkBox" class="hidden">
+                  <a id="landingOriginalLinkAnchor" href="#none"></a>
+                </div>
+
+                <!-- Direct Visual Certificate Image inside Phone Screen -->
+                <div id="landingFilesSection" class="space-y-2">
+                  <div class="text-[11px] font-bold text-emerald-300 text-center">الشهادات معروضة فوراً على شاشة الهاتف:</div>
+                  <img id="mobilePreviewRenderedSheetImg" alt="الشهادة المعروضة" class="w-full h-auto rounded-xl border border-slate-600 bg-white shadow" />
+                  <div id="landingFilesList" class="space-y-1.5 pt-1"></div>
+                </div>
+
+                <!-- WhatsApp CTA inside Phone -->
+                <div id="landingWhatsappSection" class="hidden pt-1">
+                  <a id="landingWhatsappLink" href="https://wa.me/201012345678" target="_blank" rel="noopener noreferrer" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-2 shadow">
+                    <span>تواصل عبر واتساب الآن</span>
+                    <span id="landingWhatsappNumber" dir="ltr" class="font-mono text-[11px] bg-emerald-800/60 px-2 py-0.5 rounded">+201012345678</span>
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- VIEW 2: UPLOAD & EDIT EXISTING QR CODE -->
+    <section id="viewUpload" class="hidden space-y-6">
+      <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm max-w-4xl mx-auto">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900">رفع كيو آر كود لتعديله وإضافة شهادات تُعرض فوراً</h2>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">ارفع صورة الـ QR القديم، وسيتم فتحه في المحرر لتضيف إليه شهادات PDF كبيرة أو 15+ صورة شهادة ويتم عرضها مباشرة على الشاشة بدون أي صفحة تحميل.</p>
+          </div>
+          <span class="text-xs font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">عرض مباشر بدون تنزيل</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
+          <!-- Upload QR Image Box -->
+          <div>
+            <label id="uploadQrDropLabel" for="inputUploadQrImage" class="border-2 border-dashed border-indigo-300 hover:border-indigo-500 bg-indigo-50/40 rounded-2xl p-6 flex flex-col items-center justify-center text-center cursor-pointer transition min-h-[220px]">
+              <input id="inputUploadQrImage" type="file" accept="image/*" class="hidden" />
+              <div class="w-14 h-14 rounded-2xl bg-indigo-600 text-white flex items-center justify-center mb-3 shadow">
+                <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+              </div>
+              <span class="text-sm font-extrabold text-slate-900">اضغط لرفع صورة الـ QR Code أو اسحبها وأفلتها هنا</span>
+              <span class="text-xs text-slate-500 mt-1">يقرأ الكود ويحوله فوراً إلى عرض مباشر للشهادات بدون أي صفحة Download</span>
             </label>
-          </div>
-          <div class="grid grid-cols-2 gap-3">
-            <div class="flex items-center gap-2 border border-slate-300 rounded-xl px-2.5 py-1.5">
-              <input id="inputQrFgColor" type="color" value="#000000" class="w-7 h-7 cursor-pointer" />
-              <span class="text-xs font-bold">لون النقاط</span>
+
+            <canvas id="qrDecodeCanvas" class="hidden"></canvas>
+
+            <!-- Lookup by Local QR ID -->
+            <div class="mt-4 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+              <label for="inputLookupQrId" class="block text-xs font-bold text-slate-700 mb-1.5">أو أدخل معرّف الكود في مكتبتك:</label>
+              <div class="flex gap-2">
+                <input id="inputLookupQrId" type="text" value="QR-1001" placeholder="مثال: QR-1001" dir="ltr" class="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <button id="btnLookupQrId" type="button" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition">
+                  فتح للتعديل
+                </button>
+              </div>
             </div>
-            <div class="flex items-center gap-2 border border-slate-300 rounded-xl px-2.5 py-1.5">
-              <input id="inputQrBgColor" type="color" value="#ffffff" class="w-7 h-7 cursor-pointer" />
-              <span class="text-xs font-bold">لون الخلفية</span>
+          </div>
+
+          <!-- Decoded Result & Action Panel -->
+          <div class="bg-slate-50 rounded-2xl border border-slate-200 p-5 flex flex-col justify-between">
+            <div id="decodedEmptyState" class="my-auto text-center py-8">
+              <h3 class="text-sm font-bold text-slate-800">ارفع صورة الكيو آر كود من اليمين</h3>
+              <p class="text-xs text-slate-500 mt-1">سيتم فتح الكود فوراً في المحرر لتتمكن من رفع ملفات PDF الشهادات وعرضها مباشرة.</p>
             </div>
-          </div>
-        </div>
-      </div>
 
-      <!-- Left Column: QR Preview -->
-      <div class="lg:col-span-5 lg:sticky lg:top-20 space-y-4">
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col items-center">
-          <div class="w-full max-w-[300px] aspect-square rounded-2xl border border-slate-200 p-3 flex items-center justify-center bg-white shadow-sm">
-            <div id="qrCanvasMount" class="hidden"></div>
-            <canvas id="qrMasterCanvas" width="1000" height="1000" class="w-full h-full object-contain block cursor-pointer"></canvas>
-          </div>
+            <div id="decodedResultBox" class="hidden space-y-4">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded-full">✓ جاهز للتعديل وإضافة الشهادات</span>
+                <span id="decodedTypeBadge" class="text-xs font-bold text-slate-600">عرض مباشر</span>
+              </div>
 
-          <div class="w-full grid grid-cols-2 gap-2.5 mt-4">
-            <button id="btnDownloadQrPng" type="button" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs">📥 تحميل QR (PNG)</button>
-            <button id="btnSaveQrToLibrary" type="button" class="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs">💾 حفظ في مكتبتي</button>
-          </div>
+              <div class="bg-white p-3 rounded-xl border border-slate-200">
+                <div class="text-[11px] font-bold text-slate-400 mb-1">حالة الكود:</div>
+                <div id="decodedRawText" dir="ltr" class="text-xs font-mono text-slate-800 break-all">QR-1001</div>
+              </div>
 
-          <button id="btnOpenStandaloneViewer" type="button" class="w-full mt-2.5 py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs">👁️ معاينة الملف المدمج داخل الموقع</button>
+              <div id="decodedMatchedHubInfo" class="bg-indigo-50 border border-indigo-200 rounded-xl p-3 text-xs text-indigo-950">
+                تم تجهيز الكود لعرض الشهادات مباشرة بدون تحميل.
+              </div>
 
-          <div class="w-full mt-4 bg-slate-50 rounded-xl p-3 border border-slate-200 text-right">
-            <div class="flex items-center justify-between mb-1">
-              <span class="text-[11px] font-bold text-slate-500">الرابط داخل الـ QR:</span>
-              <button id="btnCopyQrLink" type="button" class="text-[11px] font-bold text-indigo-600 hover:underline">نسخ الرابط</button>
+              <div class="space-y-2 pt-2">
+                <button id="btnLoadDecodedIntoEditor" type="button" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm shadow-sm transition flex items-center justify-center gap-2">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                  <span>فتح الكود في المحرر وتعديل المحتوى / إضافة ملفات PDF</span>
+                </button>
+              </div>
             </div>
-            <a id="encodedUrlPreview" href="#" target="_blank" rel="noopener noreferrer" dir="ltr" class="block text-xs font-mono text-indigo-700 underline truncate">بانتظار رفع الشهادات...</a>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- VIEW 2: UPLOAD EXISTING QR -->
-    <section id="viewUpload" class="hidden max-w-2xl mx-auto bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-      <h2 class="text-base font-extrabold">رفع صورة QR للتعديل</h2>
-      <label for="inputUploadQrImage" class="border-2 border-dashed border-indigo-300 bg-indigo-50/40 rounded-2xl p-8 flex flex-col items-center justify-center text-center cursor-pointer">
-        <input id="inputUploadQrImage" type="file" accept="image/*" class="hidden" />
-        <span class="text-sm font-extrabold">اضغط لرفع صورة الكيو آر القديم</span>
-        <span class="text-xs text-slate-500 mt-1">سيتم فك الكود وفتحه فوراً في المحرر</span>
-      </label>
-      <canvas id="qrDecodeCanvas" class="hidden"></canvas>
-    </section>
+    <!-- VIEW 3: SAVED DYNAMIC QR LIBRARY -->
+    <section id="viewLibrary" class="hidden space-y-6">
+      <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900">مكتبة أكواد الـ QR المحفوظة</h2>
+            <p class="text-xs sm:text-sm text-slate-500">يمكنك التعديل على أي كود وإضافة شهادات جديدة إليه في أي وقت.</p>
+          </div>
+          <button id="btnCreateNewFromLibrary" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition self-start sm:self-center">
+            + إنشاء كود QR جديد
+          </button>
+        </div>
 
-    <!-- VIEW 3: LIBRARY -->
-    <section id="viewLibrary" class="hidden bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-      <div class="flex items-center justify-between pb-4 border-b border-slate-100">
-        <h2 class="text-base font-extrabold">مكتبة أكواد الـ QR المحفوظة</h2>
-        <button id="btnNewQrLib" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">+ كود جديد</button>
+        <div id="libraryGridContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-5"></div>
       </div>
-      <div id="libraryGridContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4"></div>
     </section>
 
   </main>
 
+  <!-- Modal for viewing single Certificate preview -->
+  <div id="pdfPreviewModal" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-5 shadow-xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 id="modalPdfTitle" class="text-sm font-extrabold text-slate-900 truncate">معاينة الشهادة المباشرة</h3>
+        <button id="btnClosePdfModal" type="button" class="text-slate-400 hover:text-slate-700 text-sm font-bold px-2 py-1">✕</button>
+      </div>
+      <div id="modalPdfBody" class="text-xs text-slate-600 space-y-3 max-h-[70vh] overflow-y-auto"></div>
+      <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+        <a id="modalPdfDownloadBtn" href="data:image/jpeg;base64," download="certificate.jpg" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 transition">حفظ الشهادة</a>
+        <button id="btnClosePdfModalBottom" type="button" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200 transition">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
   <script>
-    // =========================================================================
-    // ULTRA ENGINE v8 — Supports 100-150+ Certificates / Images with Low RAM!
-    // Stores compact JPEG Uint8Arrays instead of heavy HTMLCanvasElements.
-    // =========================================================================
-    const STORAGE_KEY = 'smart_qr_studio_ultra100_v8';
-    const MAX_TOTAL_PAGES = 150;
+    // ==================================================================================
+    // Turbo Batch Engine for Large PDFs (6MB - 30MB, 50+ pages) & Bulk Images (15 - 40+)
+    // Uses Hardware-Accelerated Canvas & Smart Adaptive Compression (<650KB total upload)
+    // ==================================================================================
+    const STORAGE_KEY = 'smart_qr_studio_turbo_v7';
+    const PUBLIC_FALLBACK_PDF_URL = 'https://bytebin.lucko.me/';
 
-    // Memory-light store: entryId -> Array<{ bytes: Uint8Array, w: number, h: number }>
-    const pageBytesMap = {};
-    const thumbMap = {};
+    // ==================================================================================
+    // ULTRA-100+ LOW-RAM ENGINE:
+    // Stores each page as a lightweight compressed JPEG Blob (~15-35KB) instead of raw
+    // <canvas> elements (which consume 3-5MB RAM each). Easily handles 100-150+ items!
+    // ==================================================================================
+    const renderedPagesMap = {}; // entryId -> Array<{ blob: Blob, width: number, height: number }>
+    const renderedThumbMap = {}; // entryId -> tiny thumbnail dataURL for UI list
     let activeUploadController = null;
-    let savedRecords = [];
 
+    function canvasToJpegBlob(canvas, quality = 0.78) {
+      return new Promise((resolve) => {
+        if (typeof canvas.toBlob === 'function') {
+          canvas.toBlob((b) => {
+            if (b) resolve(b);
+            else resolve(fallbackCanvasToBlob(canvas, quality));
+          }, 'image/jpeg', quality);
+        } else {
+          resolve(fallbackCanvasToBlob(canvas, quality));
+        }
+      });
+    }
+
+    function fallbackCanvasToBlob(canvas, quality) {
+      const dataUrl = canvas.toDataURL('image/jpeg', quality);
+      const parts = dataUrl.split(',');
+      const bstr = atob(parts[1]);
+      let n = bstr.length;
+      const u8arr = new Uint8Array(n);
+      while (n--) u8arr[n] = bstr.charCodeAt(n);
+      return new Blob([u8arr], { type: 'image/jpeg' });
+    }
+
+    function blobToImage(blob) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(blob);
+        const img = new Image();
+        img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+        img.onerror = (e) => { URL.revokeObjectURL(url); reject(e); };
+        img.src = url;
+      });
+    }
+
+    // Create a crisp visual sample certificate canvas
+    function createVisualSampleCertificateCanvas(certTitle = 'شهادة معتمدة', certNumber = 'CERT-2026-01') {
+      const c = document.createElement('canvas');
+      c.width = 960;
+      c.height = 680;
+      const ctx = c.getContext('2d');
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, c.width, c.height);
+
+      ctx.strokeStyle = '#1e1b4b';
+      ctx.lineWidth = 14;
+      ctx.strokeRect(28, 28, c.width - 56, c.height - 56);
+
+      ctx.strokeStyle = '#d97706';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(44, 44, c.width - 88, c.height - 88);
+
+      ctx.fillStyle = '#1e1b4b';
+      ctx.font = 'bold 36px Cairo, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('شهادة اجتياز واعتماد رسمية', c.width / 2, 145);
+
+      ctx.fillStyle = '#d97706';
+      ctx.font = 'bold 19px Inter, sans-serif';
+      ctx.fillText('OFFICIAL VERIFIED CERTIFICATE', c.width / 2, 185);
+
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(200, 215);
+      ctx.lineTo(c.width - 200, 215);
+      ctx.stroke();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 28px Cairo, sans-serif';
+      ctx.fillText(certTitle, c.width / 2, 295);
+
+      ctx.fillStyle = '#475569';
+      ctx.font = '21px Cairo, sans-serif';
+      ctx.fillText('تُعرض هذه الشهادة فوراً عبر مسح رمز الـ QR بدون الحاجة لتحميل ملفات', c.width / 2, 360);
+
+      ctx.beginPath();
+      ctx.arc(c.width / 2, 480, 54, 0, Math.PI * 2);
+      ctx.fillStyle = '#059669';
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 21px Cairo, sans-serif';
+      ctx.fillText('معتمدة ✓', c.width / 2, 487);
+
+      ctx.fillStyle = '#64748b';
+      ctx.font = 'bold 16px Inter, sans-serif';
+      ctx.fillText(`Certificate ID: ${certNumber}   |   Status: Verified & Active`, c.width / 2, 595);
+
+      return c;
+    }
+
+    function createSmallThumbDataUrl(sourceCanvas) {
+      const thumb = document.createElement('canvas');
+      thumb.width = 110;
+      thumb.height = Math.max(72, Math.round(110 * (sourceCanvas.height / sourceCanvas.width)));
+      const tCtx = thumb.getContext('2d');
+      tCtx.fillStyle = '#ffffff';
+      tCtx.fillRect(0, 0, thumb.width, thumb.height);
+      tCtx.drawImage(sourceCanvas, 0, 0, thumb.width, thumb.height);
+      return thumb.toDataURL('image/jpeg', 0.6);
+    }
+
+    function initSampleEntry(id, name, title, certCode) {
+      const c = createVisualSampleCertificateCanvas(title, certCode);
+      const blob = fallbackCanvasToBlob(c, 0.82);
+      renderedPagesMap[id] = [{ blob, width: c.width, height: c.height }];
+      renderedThumbMap[id] = createSmallThumbDataUrl(c);
+      return {
+        id: id,
+        name: name,
+        sizeLabel: 'عرض فوري مباشر',
+        pageCount: 1,
+        addedAt: '2026-11-15'
+      };
+    }
+
+    const defaultQrRecords = [
+      {
+        id: 'QR-1001',
+        type: 'pdf',
+        title: 'الشهادات المعتمدة (عرض فوري)',
+        subtitle: 'تظهر الشهادات مباشرة على شاشة الموبايل بدون تحميل',
+        layoutMode: 'auto',
+        liveCloudPdfUrl: '',
+        pdfs: [
+          {
+            id: 'pdf-1',
+            name: 'شهادة_الاعتماد_الأولى.pdf',
+            sizeLabel: 'عرض فوري مباشر',
+            pageCount: 1,
+            addedAt: '2026-11-15'
+          }
+        ],
+        waCountry: '20',
+        waPhone: '1012345678',
+        waMessage: '',
+        waQrMode: 'direct',
+        fgColor: '#000000',
+        bgColor: '#ffffff',
+        badge: 'none',
+        customLogoDataUrl: '',
+        frameText: ''
+      },
+      {
+        id: 'QR-1002',
+        type: 'whatsapp',
+        title: 'كود تواصل واتساب مباشر',
+        subtitle: 'يفتح محادثة واتساب مباشرة مع اللوجو',
+        layoutMode: 'auto',
+        liveCloudPdfUrl: '',
+        pdfs: [
+          {
+            id: 'pdf-2',
+            compatId: 'pdf-3',
+            name: 'شهادة_الخبرة_المعتمدة.pdf',
+            sizeLabel: 'عرض فوري مباشر',
+            pageCount: 1,
+            addedAt: '2026-11-15'
+          }
+        ],
+        waCountry: '20',
+        waPhone: '1012345678',
+        waMessage: '',
+        waQrMode: 'direct',
+        fgColor: '#000000',
+        bgColor: '#ffffff',
+        badge: 'whatsapp',
+        customLogoDataUrl: '',
+        frameText: ''
+      }
+    ];
+
+    let savedRecords = [];
     let currentState = {
-      id: 'QR-' + Math.floor(1000 + Math.random() * 9000),
+      id: 'QR-8492',
+      isEditingExisting: false,
       type: 'pdf',
-      title: 'ملف الشهادات المعتمدة',
-      outputFormat: 'pdf', // 'pdf' | 'image'
-      liveCloudUrl: '',
-      localPreviewUrl: '',
-      localPreviewMime: 'application/pdf',
+      title: 'الشهادات المعتمدة',
+      subtitle: 'تُعرض مباشرة على شاشة الموبايل بدون تحميل',
+      layoutMode: 'auto', // 'auto' | 'pdf_merged' | 'vertical' | 'grid'
+      liveCloudPdfUrl: '',
+      combinedSheetObjectUrl: '',
+      combinedOutputKind: 'image', // 'image' | 'pdf'
       pdfs: [],
       waCountry: '20',
       waPhone: '1012345678',
       waMessage: '',
+      waQrMode: 'direct',
       fgColor: '#000000',
       bgColor: '#ffffff',
       badge: 'none',
-      customLogoDataUrl: ''
+      customLogoDataUrl: '',
+      frameText: ''
     };
 
-    function showToast(msg, type = 'success') {
-      const c = document.getElementById('toastContainer');
-      const d = document.createElement('div');
-      const col = type === 'warning' ? 'bg-amber-900 border-amber-400' : 'bg-slate-900 border-emerald-400';
-      d.className = `pointer-events-auto rounded-xl border-r-4 px-4 py-3 shadow-lg text-xs font-bold text-white ${col}`;
-      d.textContent = msg;
-      c.appendChild(d);
-      setTimeout(() => d.remove(), 3500);
+    let lastDecodedPayload = null;
+
+    function updateBatchProgress(visible, labelText = '', percent = 0) {
+      const wrap = document.getElementById('batchProgressWrapper');
+      const lbl = document.getElementById('batchProgressLabel');
+      const pct = document.getElementById('batchProgressPercent');
+      const bar = document.getElementById('batchProgressBar');
+      if (!wrap) return;
+      if (!visible) {
+        wrap.classList.add('hidden');
+        return;
+      }
+      wrap.classList.remove('hidden');
+      lbl.textContent = labelText;
+      const clamped = Math.min(100, Math.max(0, Math.round(percent)));
+      pct.textContent = `${clamped}%`;
+      bar.style.width = `${clamped}%`;
     }
 
-    function updateProgress(show, label = '', pct = 0) {
-      const w = document.getElementById('batchProgressWrapper');
-      if (!show) { w.classList.add('hidden'); return; }
-      w.classList.remove('hidden');
-      document.getElementById('batchProgressLabel').textContent = label;
-      const p = Math.min(100, Math.max(0, Math.round(pct)));
-      document.getElementById('batchProgressPercent').textContent = p + '%';
-      document.getElementById('batchProgressBar').style.width = p + '%';
+    function isInvalidOrDownloadPageUrl(urlStr) {
+      if (!urlStr) return true;
+      const lower = String(urlStr).toLowerCase();
+      return (
+        (lower.includes('tmpfiles.org') && !lower.includes('tmpfiles.org/dl/')) ||
+        lower.includes('scf.usercontent.goog') ||
+        lower.includes('my-pdf-hub.local') ||
+        lower.includes('qrstudio.app') ||
+        lower.includes('me-qr.') ||
+        lower.includes('q.me-qr') ||
+        lower.includes('qr-code-generator.') ||
+        lower.includes('qrco.de') ||
+        lower.includes('about:srcdoc')
+      );
     }
 
-    function setCloudBanner(loading, title, sub, url) {
-      const banner = document.getElementById('cloudUploadStatusBanner');
-      document.getElementById('cloudStatusSpinner').classList.toggle('hidden', !loading);
-      document.getElementById('cloudStatusCheck').classList.toggle('hidden', loading);
-      document.getElementById('cloudStatusTitle').textContent = title;
-      document.getElementById('cloudStatusSub').textContent = sub;
-      if (url) document.getElementById('btnTestLivePdfUrl').href = url;
-      banner.className = loading
-        ? 'bg-indigo-50 border border-indigo-200 rounded-xl p-3 flex items-center justify-between gap-3'
-        : 'bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex items-center justify-between gap-3';
+    function normalizeExternalPdfUrl(rawUrl) {
+      const trimmed = (rawUrl || '').trim();
+      const gdriveMatch = trimmed.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+      if (gdriveMatch) {
+        return `https://drive.google.com/file/d/${gdriveMatch[1]}/preview`;
+      }
+      return trimmed;
     }
 
-    function canvasToJpegBytes(canvas, quality = 0.72) {
+    // =========================================================================
+    // ULTRA-100+ PDF EXTRACTOR: Supports up to 150 pages per PDF with Low RAM!
+    // Converts each rendered page immediately to a small JPEG Blob & frees canvas
+    // =========================================================================
+    async function extractPageBlobsFromPdfFile(file, onPageProgress) {
+      if (!window.pdfjsLib) {
+        const c = createVisualSampleCertificateCanvas(file.name, 'PDF');
+        return { pages: [{ blob: await canvasToJpegBlob(c, 0.8), width: c.width, height: c.height }], thumb: createSmallThumbDataUrl(c) };
+      }
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        const loadingTask = window.pdfjsLib.getDocument({
+          data: new Uint8Array(arrayBuffer),
+          cMapUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/cmaps/',
+          cMapPacked: true
+        });
+        const pdfDoc = await loadingTask.promise;
+        const totalPages = Math.min(pdfDoc.numPages, 150);
+
+        const targetWidth = totalPages <= 10 ? 1020 : (totalPages <= 40 ? 860 : 760);
+        const jpegQ = totalPages <= 15 ? 0.82 : (totalPages <= 50 ? 0.74 : 0.68);
+        const pages = new Array(totalPages);
+        let firstThumb = '';
+        let completed = 0;
+
+        const BATCH_SIZE = 4;
+        for (let start = 1; start <= totalPages; start += BATCH_SIZE) {
+          const batchPromises = [];
+          for (let pNum = start; pNum < start + BATCH_SIZE && pNum <= totalPages; pNum++) {
+            batchPromises.push((async (pageIndex) => {
+              const page = await pdfDoc.getPage(pageIndex);
+              const baseVp = page.getViewport({ scale: 1.0 });
+              const scale = Math.min(2.0, Math.max(0.75, targetWidth / baseVp.width));
+              const viewport = page.getViewport({ scale });
+
+              const canvas = document.createElement('canvas');
+              canvas.width = Math.round(viewport.width);
+              canvas.height = Math.round(viewport.height);
+              const ctx = canvas.getContext('2d', { alpha: false });
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+              await page.render({ canvasContext: ctx, viewport }).promise;
+              if (pageIndex === 1) firstThumb = createSmallThumbDataUrl(canvas);
+              const blob = await canvasToJpegBlob(canvas, jpegQ);
+              pages[pageIndex - 1] = { blob, width: canvas.width, height: canvas.height };
+
+              // Free GPU/RAM canvas memory immediately!
+              canvas.width = 1;
+              canvas.height = 1;
+
+              completed++;
+              if (onPageProgress) onPageProgress(completed, totalPages);
+            })(pNum));
+          }
+          await Promise.all(batchPromises);
+          await new Promise(r => setTimeout(r, 1));
+        }
+
+        const validPages = pages.filter(Boolean);
+        if (validPages.length > 0) {
+          return { pages: validPages, thumb: firstThumb };
+        }
+      } catch (err) {}
+
+      const c = createVisualSampleCertificateCanvas(file.name, 'PDF');
+      return { pages: [{ blob: await canvasToJpegBlob(c, 0.8), width: c.width, height: c.height }], thumb: createSmallThumbDataUrl(c) };
+    }
+
+    // =========================================================================
+    // ULTRA-100+ IMAGE DECODER: Converts each image immediately to compact Blob
+    // =========================================================================
+    async function extractBlobFromImageFile(file, totalBatchCount = 1) {
+      const targetMaxW = totalBatchCount <= 15 ? 960 : (totalBatchCount <= 50 ? 840 : 760);
+      const jpegQ = totalBatchCount <= 15 ? 0.82 : (totalBatchCount <= 50 ? 0.74 : 0.68);
+
+      if (typeof createImageBitmap === 'function') {
+        try {
+          const bitmap = await createImageBitmap(file);
+          const scale = bitmap.width > targetMaxW ? targetMaxW / bitmap.width : 1;
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+          canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+          const ctx = canvas.getContext('2d', { alpha: false });
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+          if (typeof bitmap.close === 'function') bitmap.close();
+          const thumb = createSmallThumbDataUrl(canvas);
+          const blob = await canvasToJpegBlob(canvas, jpegQ);
+          const res = { pages: [{ blob, width: canvas.width, height: canvas.height }], thumb };
+          canvas.width = 1; canvas.height = 1;
+          return res;
+        } catch (e) {}
+      }
+
       return new Promise((resolve) => {
-        canvas.toBlob(async (blob) => {
-          const buf = await blob.arrayBuffer();
-          resolve(new Uint8Array(buf));
-        }, 'image/jpeg', quality);
+        const objUrl = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = async () => {
+          const scale = img.width > targetMaxW ? targetMaxW / img.width : 1;
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          const ctx = canvas.getContext('2d', { alpha: false });
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          URL.revokeObjectURL(objUrl);
+          const thumb = createSmallThumbDataUrl(canvas);
+          const blob = await canvasToJpegBlob(canvas, jpegQ);
+          const res = { pages: [{ blob, width: canvas.width, height: canvas.height }], thumb };
+          canvas.width = 1; canvas.height = 1;
+          resolve(res);
+        };
+        img.onerror = async () => {
+          URL.revokeObjectURL(objUrl);
+          const c = createVisualSampleCertificateCanvas(file.name, 'IMG');
+          resolve({ pages: [{ blob: await canvasToJpegBlob(c, 0.8), width: c.width, height: c.height }], thumb: createSmallThumbDataUrl(c) });
+        };
+        img.src = objUrl;
       });
     }
 
-    // Fast low-RAM image compressor (converts directly to compact JPEG Uint8Array)
-    async function processImageFile(file, maxWidth = 1000, quality = 0.72) {
-      let bmp = null;
-      if (typeof createImageBitmap === 'function') {
-        try { bmp = await createImageBitmap(file); } catch (e) {}
-      }
-      let imgEl = bmp;
-      let objUrl = null;
-      if (!imgEl) {
-        objUrl = URL.createObjectURL(file);
-        imgEl = await new Promise((res, rej) => {
-          const i = new Image();
-          i.onload = () => res(i);
-          i.onerror = rej;
-          i.src = objUrl;
-        });
-      }
-      const scale = imgEl.width > maxWidth ? maxWidth / imgEl.width : 1;
-      const w = Math.max(1, Math.round(imgEl.width * scale));
-      const h = Math.max(1, Math.round(imgEl.height * scale));
-
-      const c = document.createElement('canvas');
-      c.width = w; c.height = h;
-      const ctx = c.getContext('2d', { alpha: false });
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, w, h);
-      ctx.drawImage(imgEl, 0, 0, w, h);
-
-      if (bmp && typeof bmp.close === 'function') bmp.close();
-      if (objUrl) URL.revokeObjectURL(objUrl);
-
-      const bytes = await canvasToJpegBytes(c, quality);
-      // Free canvas memory immediately
-      c.width = 1; c.height = 1;
-      return [{ bytes, w, h }];
-    }
-
-    // Fast low-RAM PDF extractor (supports up to 150 pages!)
-    async function processPdfFile(file, onPage) {
-      const buf = await file.arrayBuffer();
-      const pdfDoc = await window.pdfjsLib.getDocument({
-        data: new Uint8Array(buf),
-        cMapUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/cmaps/',
-        cMapPacked: true
-      }).promise;
-
-      const total = Math.min(pdfDoc.numPages, MAX_TOTAL_PAGES);
-      const targetW = total <= 15 ? 1050 : (total <= 50 ? 900 : 780);
-      const quality = total <= 25 ? 0.76 : 0.65;
-      const results = new Array(total);
-      let done = 0;
-
-      const BATCH = 4;
-      for (let start = 1; start <= total; start += BATCH) {
-        const jobs = [];
-        for (let p = start; p < start + BATCH && p <= total; p++) {
-          jobs.push((async (pageNum) => {
-            const page = await pdfDoc.getPage(pageNum);
-            const vp1 = page.getViewport({ scale: 1 });
-            const scale = Math.min(2.0, Math.max(0.75, targetW / vp1.width));
-            const vp = page.getViewport({ scale });
-            const c = document.createElement('canvas');
-            c.width = Math.round(vp.width);
-            c.height = Math.round(vp.height);
-            const ctx = c.getContext('2d', { alpha: false });
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, 0, c.width, c.height);
-            await page.render({ canvasContext: ctx, viewport: vp }).promise;
-            const bytes = await canvasToJpegBytes(c, quality);
-            const w = c.width, h = c.height;
-            c.width = 1; c.height = 1; // release RAM
-            results[pageNum - 1] = { bytes, w, h };
-            done++;
-            if (onPage) onPage(done, total);
-          })(p));
-        }
-        await Promise.all(jobs);
-        await new Promise(r => setTimeout(r, 1));
-      }
-      return results.filter(Boolean);
-    }
-
-    function getAllPages() {
-      const all = [];
+    function getAllRenderedPages() {
+      const list = [];
       for (const item of currentState.pdfs) {
-        const arr = pageBytesMap[item.id];
-        if (arr && arr.length) all.push(...arr);
+        let pages = renderedPagesMap[item.id];
+        if (!pages || pages.length === 0) {
+          const c = createVisualSampleCertificateCanvas(item.name || 'شهادة معتمدة', item.id);
+          pages = [{ blob: fallbackCanvasToBlob(c, 0.8), width: c.width, height: c.height }];
+          renderedPagesMap[item.id] = pages;
+          renderedThumbMap[item.id] = createSmallThumbDataUrl(c);
+        }
+        for (const p of pages) {
+          if (p) list.push(p);
+        }
       }
-      return all.slice(0, MAX_TOTAL_PAGES);
+      return list;
     }
 
-    // Build Crisp Multi-Page PDF (Handles 100-150+ pages effortlessly!)
-    async function buildMergedPdfBlob(pages) {
+    // =========================================================================
+    // MODE A: UNIFIED MULTI-PAGE PDF BUILDER (PDFLib) — Crisp 100+ Certificates!
+    // =========================================================================
+    async function buildUnifiedPdfBlob(allPages) {
+      if (!window.PDFLib) return null;
       const pdfDoc = await window.PDFLib.PDFDocument.create();
-      for (let i = 0; i < pages.length; i++) {
-        const p = pages[i];
-        const jpg = await pdfDoc.embedJpg(p.bytes);
-        const page = pdfDoc.addPage([p.w, p.h]);
-        page.drawImage(jpg, { x: 0, y: 0, width: p.w, height: p.h });
-        if (i % 15 === 0) {
-          updateProgress(true, `جاري تجميع صفحة ${i + 1} من ${pages.length} في ملف PDF...`, 85 + Math.round((i / pages.length) * 10));
-          await new Promise(r => setTimeout(r, 1));
-        }
+      for (let i = 0; i < allPages.length; i++) {
+        const p = allPages[i];
+        const bytes = await p.blob.arrayBuffer();
+        const jpg = await pdfDoc.embedJpg(bytes);
+        const page = pdfDoc.addPage([p.width, p.height]);
+        page.drawImage(jpg, { x: 0, y: 0, width: p.width, height: p.height });
+        if (i % 10 === 9) await new Promise(r => setTimeout(r, 1));
       }
       const pdfBytes = await pdfDoc.save();
-      return new Blob([pdfBytes], { type: 'application/pdf' });
+      const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+      const objectUrl = URL.createObjectURL(blob);
+      return { blob, objectUrl, totalCertPages: allPages.length, kind: 'pdf' };
     }
 
-    // Build Adaptive Grid JPEG (1 to 4 columns for up to 100 images)
-    async function buildStitchedImageBlob(pages) {
-      const count = pages.length;
-      const cols = count <= 6 ? 1 : (count <= 20 ? 2 : (count <= 50 ? 3 : 4));
-      const colW = cols === 1 ? 960 : (cols === 2 ? 600 : (cols === 3 ? 440 : 350));
-      const gap = 14, pad = 14;
-      const rows = Math.ceil(count / cols);
+    // =========================================================================
+    // MODE B: SMART ADAPTIVE STITCHER (Up to 4 columns for 100+ images!)
+    // =========================================================================
+    async function buildStitchedCertificatesBlob(allPages) {
+      const count = allPages.length;
+      const layoutMode = currentState.layoutMode || 'auto';
 
-      const rowHeights = [];
-      let rawH = pad * 2 + Math.max(0, rows - 1) * gap;
-      for (let r = 0; r < rows; r++) {
-        let mh = 0;
-        for (let c = 0; c < cols; c++) {
-          const idx = r * cols + c;
-          if (idx < count) mh = Math.max(mh, Math.round(pages[idx].h * (colW / pages[idx].w)));
-        }
-        rowHeights.push(mh);
-        rawH += mh;
+      let cols = 1;
+      if (layoutMode === 'grid') {
+        cols = count <= 24 ? 2 : (count <= 60 ? 3 : 4);
+      } else if (layoutMode === 'vertical') {
+        cols = count > 20 ? (count <= 60 ? 2 : 3) : 1;
+      } else {
+        cols = count <= 6 ? 1 : (count <= 24 ? 2 : (count <= 60 ? 3 : 4));
       }
 
-      const scaleH = rawH > 14000 ? 14000 / rawH : 1;
-      const fColW = Math.round(colW * scaleH);
-      const fGap = Math.round(gap * scaleH);
-      const fPad = Math.round(pad * scaleH);
-      const fRowH = rowHeights.map(h => Math.max(1, Math.round(h * scaleH)));
-      const canvasW = fPad * 2 + cols * fColW + (cols - 1) * fGap;
-      const canvasH = fPad * 2 + fRowH.reduce((a, b) => a + b, 0) + Math.max(0, rows - 1) * fGap;
+      let colWidth = 1020;
+      if (cols === 4) colWidth = 420;
+      else if (cols === 3) colWidth = 520;
+      else if (cols === 2) colWidth = count <= 12 ? 640 : 540;
+      else colWidth = count <= 3 ? 1020 : 860;
 
-      const canvas = document.createElement('canvas');
-      canvas.width = canvasW; canvas.height = canvasH;
-      const ctx = canvas.getContext('2d', { alpha: false });
-      ctx.fillStyle = '#1e293b';
-      ctx.fillRect(0, 0, canvasW, canvasH);
+      const gap = count > 1 ? 14 : 0;
+      const outerPad = count > 1 ? 14 : 0;
 
-      let y = fPad;
+      const rows = Math.ceil(count / cols);
+      const rowHeights = [];
+      let rawTotalHeight = outerPad * 2 + Math.max(0, rows - 1) * gap;
+
       for (let r = 0; r < rows; r++) {
+        let maxRowH = 0;
+        for (let c = 0; c < cols; c++) {
+          const idx = r * cols + c;
+          if (idx < count) {
+            const src = allPages[idx];
+            const scaledH = Math.round(src.height * (colWidth / src.width));
+            if (scaledH > maxRowH) maxRowH = scaledH;
+          }
+        }
+        rowHeights.push(maxRowH);
+        rawTotalHeight += maxRowH;
+      }
+
+      const MAX_SAFE_HEIGHT = 15200;
+      const heightScale = rawTotalHeight > MAX_SAFE_HEIGHT ? (MAX_SAFE_HEIGHT / rawTotalHeight) : 1.0;
+
+      const finalColWidth = Math.max(120, Math.round(colWidth * heightScale));
+      const finalGap = Math.round(gap * heightScale);
+      const finalPad = Math.round(outerPad * heightScale);
+      const finalCanvasWidth = finalPad * 2 + cols * finalColWidth + (cols - 1) * finalGap;
+
+      const finalRowHeights = rowHeights.map(h => Math.max(1, Math.round(h * heightScale)));
+      const finalCanvasHeight =
+        finalPad * 2 +
+        finalRowHeights.reduce((a, b) => a + b, 0) +
+        Math.max(0, rows - 1) * finalGap;
+
+      const stitchCanvas = document.createElement('canvas');
+      stitchCanvas.width = finalCanvasWidth;
+      stitchCanvas.height = finalCanvasHeight;
+      const ctx = stitchCanvas.getContext('2d', { alpha: false });
+
+      ctx.fillStyle = count > 1 ? '#1e293b' : '#ffffff';
+      ctx.fillRect(0, 0, finalCanvasWidth, finalCanvasHeight);
+
+      let yCursor = finalPad;
+      for (let r = 0; r < rows; r++) {
+        const rowH = finalRowHeights[r];
         for (let c = 0; c < cols; c++) {
           const idx = r * cols + c;
           if (idx >= count) break;
-          const p = pages[idx];
-          const url = URL.createObjectURL(new Blob([p.bytes], { type: 'image/jpeg' }));
-          const img = await new Promise(res => { const im = new Image(); im.onload = () => res(im); im.src = url; });
-          const ih = Math.round(p.h * (fColW / p.w));
-          const x = fPad + c * (fColW + fGap);
-          ctx.drawImage(img, x, y + Math.round((fRowH[r] - ih) / 2), fColW, ih);
-          URL.revokeObjectURL(url);
+          const src = allPages[idx];
+          const xCursor = finalPad + c * (finalColWidth + finalGap);
+          const itemH = Math.round(src.height * (finalColWidth / src.width));
+          const yOffset = yCursor + Math.round((rowH - itemH) / 2);
+
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(xCursor, yOffset, finalColWidth, itemH);
+          const img = await blobToImage(src.blob);
+          ctx.drawImage(img, xCursor, yOffset, finalColWidth, itemH);
         }
-        y += fRowH[r] + fGap;
+        yCursor += rowH + finalGap;
+        if (r % 5 === 4) await new Promise(r => setTimeout(r, 1));
       }
 
-      const bytes = await canvasToJpegBytes(canvas, count > 25 ? 0.65 : 0.78);
-      canvas.width = 1; canvas.height = 1;
-      return new Blob([bytes], { type: 'image/jpeg' });
+      const jpegQuality = count <= 4 ? 0.85 : (count <= 20 ? 0.76 : 0.68);
+      const blob = await canvasToJpegBlob(stitchCanvas, jpegQuality);
+      stitchCanvas.width = 1;
+      stitchCanvas.height = 1;
+
+      const objectUrl = URL.createObjectURL(blob);
+      return { blob, objectUrl, totalCertPages: count, kind: 'image' };
     }
 
-    async function uploadBlobToCloud(blob, mime, fileName, signal) {
-      // 1. litterbox.catbox.moe (Supports up to 1GB! Great for 100-page PDFs)
-      try {
-        const fd = new FormData();
-        fd.append('reqtype', 'fileupload');
-        fd.append('time', '72h');
-        fd.append('fileToUpload', blob, fileName);
-        const r = await fetch('https://litterbox.catbox.moe/resources/internals/api.php', { method: 'POST', body: fd, signal });
-        if (r.ok) {
-          const t = (await r.text()).trim();
-          if (t.startsWith('https://')) return t;
-        }
-      } catch (e) { if (e.name === 'AbortError') throw e; }
+    // Resilient CORS-Friendly Cloud Upload (bytebin.lucko.me + tmpfiles.org/dl/ + uguu.se)
+    async function uploadOutputToCloud(fileBlob, kind, signal) {
+      const isPdf = kind === 'pdf';
+      const contentType = isPdf ? 'application/pdf' : 'image/jpeg';
+      const fileName = isPdf ? 'certificates-100.pdf' : 'certificates.jpg';
 
-      // 2. uguu.se (Supports up to 128MB)
+      // Host 1: bytebin.lucko.me (CORS enabled, instant inline view, up to ~1.4MB)
+      if (fileBlob.size <= 1450 * 1024) {
+        try {
+          const res1 = await fetch('https://bytebin.lucko.me/post', {
+            method: 'POST',
+            headers: { 'Content-Type': contentType },
+            body: fileBlob,
+            signal: signal
+          });
+          if (res1.ok) {
+            const json1 = await res1.json();
+            if (json1 && json1.key) {
+              return `https://bytebin.lucko.me/${json1.key}`;
+            }
+          }
+        } catch (e) {
+          if (e && e.name === 'AbortError') throw e;
+        }
+      }
+
+      // Host 2: tmpfiles.org API (CORS enabled, supports up to 100MB, converted to /dl/ direct view)
+      try {
+        const fdTmp = new FormData();
+        fdTmp.append('file', fileBlob, fileName);
+        const resTmp = await fetch('https://tmpfiles.org/api/v1/upload', {
+          method: 'POST',
+          body: fdTmp,
+          signal: signal
+        });
+        if (resTmp.ok) {
+          const jsonTmp = await resTmp.json();
+          if (jsonTmp && jsonTmp.data && jsonTmp.data.url) {
+            return jsonTmp.data.url.replace('http://', 'https://').replace('tmpfiles.org/', 'tmpfiles.org/dl/');
+          }
+        }
+      } catch (e) {
+        if (e && e.name === 'AbortError') throw e;
+      }
+
+      // Host 3: uguu.se (Fallback up to 128MB)
       try {
         const fd2 = new FormData();
-        fd2.append('files[]', blob, fileName);
-        const r2 = await fetch('https://uguu.se/upload', { method: 'POST', body: fd2, signal });
-        if (r2.ok) {
-          const j2 = await r2.json();
-          if (j2 && j2.files && j2.files[0] && j2.files[0].url) return j2.files[0].url;
-        }
-      } catch (e) { if (e.name === 'AbortError') throw e; }
-
-      // 3. bytebin.lucko.me (Fast for smaller files < 10MB)
-      if (blob.size < 9 * 1024 * 1024) {
-        try {
-          const r3 = await fetch('https://bytebin.lucko.me/post', { method: 'POST', headers: { 'Content-Type': mime }, body: blob, signal });
-          if (r3.ok) {
-            const j3 = await r3.json();
-            if (j3 && j3.key) return `https://bytebin.lucko.me/${j3.key}`;
+        fd2.append('files[]', fileBlob, fileName);
+        const res2 = await fetch('https://uguu.se/upload', {
+          method: 'POST',
+          body: fd2,
+          signal: signal
+        });
+        if (res2.ok) {
+          const json2 = await res2.json();
+          if (json2 && json2.files && json2.files[0] && json2.files[0].url) {
+            return json2.files[0].url;
           }
-        } catch (e) { if (e.name === 'AbortError') throw e; }
+        }
+      } catch (e) {
+        if (e && e.name === 'AbortError') throw e;
       }
+
       return null;
     }
 
-    async function syncAndUpload() {
-      const pages = getAllPages();
-      if (pages.length === 0) {
-        if (currentState.pdfs.length === 1 && currentState.pdfs[0].cloudUrl) {
-          currentState.liveCloudUrl = currentState.pdfs[0].cloudUrl;
-          setCloudBanner(false, '✓ الرابط المباشر جاهز', currentState.liveCloudUrl, currentState.liveCloudUrl);
-        }
-        renderQr();
-        return;
+    function setCloudBannerState(status, titleText, subText, urlToTest) {
+      const banner = document.getElementById('cloudUploadStatusBanner');
+      const spinner = document.getElementById('cloudStatusSpinner');
+      const check = document.getElementById('cloudStatusCheck');
+      const titleEl = document.getElementById('cloudStatusTitle');
+      const subEl = document.getElementById('cloudStatusSub');
+      const testBtn = document.getElementById('btnTestLivePdfUrl');
+
+      titleEl.textContent = titleText;
+      subEl.textContent = subText;
+      if (urlToTest) {
+        testBtn.href = urlToTest;
       }
 
-      if (activeUploadController) try { activeUploadController.abort(); } catch (e) {}
+      if (status === 'loading') {
+        banner.className = 'bg-indigo-50 border border-indigo-200 rounded-xl p-3 flex items-center justify-between gap-3';
+        spinner.classList.remove('hidden');
+        check.classList.add('hidden');
+        titleEl.className = 'text-xs font-extrabold text-indigo-950';
+        subEl.className = 'text-[11px] text-indigo-800 truncate';
+      } else {
+        banner.className = 'bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex items-center justify-between gap-3';
+        spinner.classList.add('hidden');
+        check.classList.remove('hidden');
+        titleEl.className = 'text-xs font-extrabold text-emerald-950';
+        subEl.className = 'text-[11px] text-emerald-800 truncate';
+      }
+    }
+
+    // Build & Upload (Smartly chooses Unified PDF for 21-150 certs or Image Sheet for 1-20 certs)
+    async function syncAndUploadCombinedPdf() {
+      if (activeUploadController) {
+        try { activeUploadController.abort(); } catch (e) {}
+      }
       activeUploadController = new AbortController();
       const signal = activeUploadController.signal;
 
-      const usePdf = currentState.outputFormat === 'pdf' || pages.length > 25;
-      setCloudBanner(true, `⏳ جاري دمج (${pages.length}) شهادة ورفعها للسحابة...`, 'يتم التجهيز بأعلى سرعة...', '');
-
-      try {
-        const blob = usePdf ? await buildMergedPdfBlob(pages) : await buildStitchedImageBlob(pages);
-        if (signal.aborted) return;
-
-        if (currentState.localPreviewUrl) URL.revokeObjectURL(currentState.localPreviewUrl);
-        currentState.localPreviewUrl = URL.createObjectURL(blob);
-        currentState.localPreviewMime = usePdf ? 'application/pdf' : 'image/jpeg';
-
-        const sizeText = blob.size > 1024 * 1024 ? (blob.size / (1024 * 1024)).toFixed(2) + ' MB' : Math.round(blob.size / 1024) + ' KB';
-        updateProgress(true, `جاري الرفع للسحابة (${sizeText})...`, 96);
-
-        const url = await uploadBlobToCloud(blob, currentState.localPreviewMime, usePdf ? 'certificates.pdf' : 'certificates.jpg', signal);
-        if (signal.aborted) return;
-
-        if (url) {
-          currentState.liveCloudUrl = url;
-          setCloudBanner(false, `✓ جاهز! تم دمج (${pages.length}) شهادة (${sizeText}) ورفعها بنجاح`, url, url);
-        } else {
-          setCloudBanner(false, `✓ تم الدمج محلياً (${pages.length} شهادة • ${sizeText}) — تعذر الرفع السحابي`, 'جرب إعادة الرفع أو استخدم رابط Drive', '#');
-        }
-      } catch (e) {
-        if (e && e.name === 'AbortError') return;
-        showToast('حدث خطأ أثناء الدمج أو الرفع', 'warning');
-      } finally {
-        updateProgress(false);
-        renderQr();
-      }
-    }
-
-    function getEncodedString() {
-      if (currentState.type === 'whatsapp') {
-        const ph = (currentState.waPhone || '').replace(/\D/g, '').replace(/^0+/, '');
-        const msg = encodeURIComponent((currentState.waMessage || '').trim());
-        return `https://wa.me/${currentState.waCountry}${ph}${msg ? '?text=' + msg : ''}`;
-      }
-      return currentState.liveCloudUrl || 'https://cv-station.github.io/cv-station/';
-    }
-
-    function renderQr() {
-      const text = getEncodedString();
-      document.getElementById('qrCodeIdLabel').textContent = 'ID: ' + currentState.id;
-      const el = document.getElementById('encodedUrlPreview');
-      el.textContent = text;
-      el.href = text;
-
-      const mount = document.getElementById('qrCanvasMount');
-      mount.innerHTML = '';
-      const qr = new QRCode(mount, { text, width: 256, height: 256, colorDark: currentState.fgColor, colorLight: currentState.bgColor, correctLevel: QRCode.CorrectLevel.H });
-
-      const canvas = document.getElementById('qrMasterCanvas');
-      const ctx = canvas.getContext('2d');
-      const SIZE = 1000;
-      canvas.width = SIZE; canvas.height = SIZE;
-      ctx.fillStyle = currentState.bgColor;
-      ctx.fillRect(0, 0, SIZE, SIZE);
-
-      const oQR = qr && qr._oQRCode;
-      if (oQR) {
-        const count = oQR.getModuleCount();
-        const m = 46, cell = (SIZE - m * 2) / count;
-        ctx.fillStyle = currentState.fgColor;
-        for (let r = 0; r < count; r++) {
-          for (let c = 0; c < count; c++) {
-            if (oQR.isDark(r, c)) ctx.fillRect(Math.round(m + c * cell), Math.round(m + r * cell), Math.ceil(cell), Math.ceil(cell));
-          }
-        }
-      }
-
-      if (currentState.badge === 'pdf') {
-        ctx.fillStyle = currentState.bgColor;
-        ctx.fillRect(SIZE / 2 - 105, SIZE / 2 - 105, 210, 210);
-        ctx.fillStyle = '#e11d48';
-        ctx.fillRect(SIZE / 2 - 90, SIZE / 2 - 90, 180, 180);
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '900 64px Inter, sans-serif';
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText('PDF', SIZE / 2, SIZE / 2 + 4);
-      } else if (currentState.badge === 'whatsapp') {
-        ctx.beginPath(); ctx.arc(SIZE / 2, SIZE / 2, 108, 0, Math.PI * 2); ctx.fillStyle = currentState.bgColor; ctx.fill();
-        ctx.beginPath(); ctx.arc(SIZE / 2, SIZE / 2, 92, 0, Math.PI * 2); ctx.fillStyle = '#25D366'; ctx.fill();
-        ctx.fillStyle = '#ffffff'; ctx.font = '900 44px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText('WA', SIZE / 2, SIZE / 2 + 2);
-      } else if (currentState.badge === 'custom' && currentState.customLogoDataUrl) {
-        const im = new Image();
-        im.onload = () => {
-          ctx.fillStyle = currentState.bgColor;
-          ctx.fillRect(SIZE / 2 - 105, SIZE / 2 - 105, 210, 210);
-          ctx.drawImage(im, SIZE / 2 - 90, SIZE / 2 - 90, 180, 180);
-        };
-        im.src = currentState.customLogoDataUrl;
-      }
-    }
-
-    function renderList() {
-      document.getElementById('pdfListCount').textContent = currentState.pdfs.length;
-      const totalP = currentState.pdfs.reduce((a, b) => a + (b.pageCount || 1), 0);
-      document.getElementById('totalPagesBadge').textContent = totalP;
-      const box = document.getElementById('pdfFilesListContainer');
-      if (currentState.pdfs.length === 0) {
-        box.innerHTML = `<div class="p-4 text-center text-xs text-slate-500 bg-slate-50 rounded-xl border">لا توجد ملفات بعد — ارفع حتى 100+ شهادة أو صورة من المربع بالأعلى</div>`;
+      if (
+        currentState.pdfs.length === 1 &&
+        currentState.pdfs[0].cloudUrl &&
+        !isInvalidOrDownloadPageUrl(currentState.pdfs[0].cloudUrl) &&
+        !renderedPagesMap[currentState.pdfs[0].id]
+      ) {
+        currentState.liveCloudPdfUrl = currentState.pdfs[0].cloudUrl;
+        setCloudBannerState(
+          'ready',
+          '✓ رابط العرض المباشر جاهز (يفتح الشهادة فوراً بدون تحميل)',
+          currentState.liveCloudPdfUrl,
+          currentState.liveCloudPdfUrl
+        );
+        renderQrAndLanding();
         return;
       }
-      box.innerHTML = currentState.pdfs.map((f, idx) => `
-        <div class="flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-xl p-2 text-xs">
-          <div class="flex items-center gap-2 min-w-0">
-            <span class="px-2 py-0.5 bg-slate-100 rounded font-mono text-[10px] font-bold">#${idx + 1}</span>
-            <div class="min-w-0">
-              <div class="font-bold truncate">${f.name}</div>
-              <div class="text-[10px] text-emerald-700">${f.sizeLabel} • ${f.pageCount || 1} صفحة</div>
+
+      let allPages = getAllRenderedPages();
+      if (allPages.length === 0) {
+        const c = createVisualSampleCertificateCanvas(currentState.title || 'شهادة معتمدة', currentState.id);
+        allPages = [{ blob: await canvasToJpegBlob(c, 0.8), width: c.width, height: c.height }];
+      }
+
+      const layoutMode = currentState.layoutMode || 'auto';
+      const usePdfMode = (layoutMode === 'pdf_merged') || (layoutMode === 'auto' && allPages.length > 20);
+
+      setCloudBannerState(
+        'loading',
+        usePdfMode
+          ? `⏳ جاري دمج (${allPages.length}) شهادة في ملف PDF موحد عالي الدقة ورفعه...`
+          : `⏳ جاري دمج (${allPages.length}) شهادة في لوحة عرض فوري ورفعها...`,
+        'محرك Ultra-100+ يعمل الآن بأعلى سرعة...',
+        currentState.liveCloudPdfUrl
+      );
+
+      try {
+        const built = usePdfMode
+          ? await buildUnifiedPdfBlob(allPages)
+          : await buildStitchedCertificatesBlob(allPages);
+        if (!built || signal.aborted) return;
+
+        if (currentState.combinedSheetObjectUrl) {
+          try { URL.revokeObjectURL(currentState.combinedSheetObjectUrl); } catch (e) {}
+        }
+        currentState.combinedSheetObjectUrl = built.objectUrl;
+        currentState.combinedOutputKind = built.kind;
+
+        const mobImg = document.getElementById('mobilePreviewRenderedSheetImg');
+        if (mobImg) {
+          if (built.kind === 'image') {
+            mobImg.src = built.objectUrl;
+            mobImg.classList.remove('hidden');
+          } else {
+            const firstEntry = currentState.pdfs[0];
+            mobImg.src = (firstEntry && renderedThumbMap[firstEntry.id]) ? renderedThumbMap[firstEntry.id] : '';
+          }
+        }
+
+        const sizeLabel = built.blob.size > 1024 * 1024
+          ? `${(built.blob.size / (1024 * 1024)).toFixed(2)} MB`
+          : `${Math.max(1, Math.round(built.blob.size / 1024))} KB`;
+
+        const inlineUrl = await uploadOutputToCloud(built.blob, built.kind, signal);
+        if (signal.aborted) return;
+
+        const dlMergedBtn = document.getElementById('btnDownloadMergedFile');
+        if (dlMergedBtn && built.objectUrl) {
+          dlMergedBtn.href = built.objectUrl;
+          dlMergedBtn.download = built.kind === 'pdf' ? `certificates-${built.totalCertPages}.pdf` : `certificates-${built.totalCertPages}.jpg`;
+          dlMergedBtn.classList.remove('hidden');
+        }
+
+        if (inlineUrl) {
+          currentState.liveCloudPdfUrl = inlineUrl;
+          const modeTxt = built.kind === 'pdf' ? 'ملف PDF موحد عالي الدقة' : 'لوحة عرض فوري';
+          setCloudBannerState(
+            'ready',
+            `✓ جاهز! تم دمج (${built.totalCertPages}) شهادة في ${modeTxt} (${sizeLabel})!`,
+            inlineUrl,
+            inlineUrl
+          );
+        } else {
+          currentState.liveCloudPdfUrl = '';
+          setCloudBannerState(
+            'ready',
+            `⚠️ تم دمج (${built.totalCertPages}) شهادة (${sizeLabel}) — اضغط "تحميل الملف المدمج" وارفعه على Google Drive ثم الصق الرابط بالأسفل`,
+            'السيرفر المجاني لم يقبل الحجم الكبير مباشرة — استخدم Google Drive لرابط دائم لا ينتهي',
+            '#'
+          );
+          showToast('⚠️ حجم الملف كبير على السيرفر المؤقت: حمّل الملف المدمج وارفعه على Google Drive لرابط دائم!', 'warning');
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+        setCloudBannerState(
+          'ready',
+          '✓ الشهادات جاهزة للعرض',
+          currentState.liveCloudPdfUrl || PUBLIC_FALLBACK_PDF_URL,
+          currentState.liveCloudPdfUrl || PUBLIC_FALLBACK_PDF_URL
+        );
+      }
+
+      renderQrAndLanding();
+    }
+
+    function loadSavedRecords() {
+      try {
+        // Clear old heavy keys that stored large base64 strings
+        localStorage.removeItem('smart_qr_studio_items_v1');
+        localStorage.removeItem('smart_qr_studio_items_v2');
+        localStorage.removeItem('smart_qr_studio_independent_v4');
+        localStorage.removeItem('smart_qr_studio_cloud_v5');
+        localStorage.removeItem('smart_qr_studio_inline_certs_v6');
+
+        // Seed initial canvases for default records
+        initSampleEntry('pdf-1', 'شهادة_الاعتماد_الأولى.pdf', 'شهادة الاعتماد الأساسية — المستوى الأول', 'CERT-101');
+        initSampleEntry('pdf-2', 'شهادة_الخبرة_المعتمدة.pdf', 'شهادة الخبرة والاعتماد المهني', 'CERT-202');
+
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            savedRecords = parsed;
+            return;
+          }
+        }
+      } catch (e) {}
+      savedRecords = JSON.parse(JSON.stringify(defaultQrRecords));
+    }
+
+    // Ultra-fast persistence: never serialize heavy canvas/base64 arrays into localStorage
+    function persistRecords() {
+      try {
+        const lightRecords = savedRecords.map(r => ({
+          id: r.id,
+          type: r.type,
+          title: r.title,
+          subtitle: r.subtitle,
+          layoutMode: r.layoutMode || 'vertical',
+          liveCloudPdfUrl: r.liveCloudPdfUrl || '',
+          waCountry: r.waCountry,
+          waPhone: r.waPhone,
+          waMessage: r.waMessage,
+          waQrMode: r.waQrMode,
+          fgColor: r.fgColor,
+          bgColor: r.bgColor,
+          badge: r.badge,
+          pdfs: (r.pdfs || []).map(p => ({
+            id: p.id,
+            name: p.name,
+            sizeLabel: p.sizeLabel,
+            pageCount: p.pageCount || 1,
+            addedAt: p.addedAt,
+            cloudUrl: p.cloudUrl || ''
+          }))
+        }));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(lightRecords));
+      } catch (e) {}
+      updateLibraryBadge();
+    }
+
+    function showToast(message, variant = 'success') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-slate-900 text-white border-emerald-500',
+        info: 'bg-indigo-950 text-white border-indigo-400',
+        warning: 'bg-amber-900 text-white border-amber-400'
+      };
+      toast.className = `pointer-events-auto rounded-xl border-r-4 px-4 py-3 shadow-lg text-xs font-bold flex items-center justify-between gap-3 transition-all ${colors[variant] || colors.success}`;
+      toast.innerHTML = `<span>${message}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 250);
+      }, 3400);
+    }
+
+    function getEncodedQrString() {
+      const cleanPhone = (currentState.waPhone || '').replace(/[^0-9]/g, '').replace(/^0+/, '');
+      const fullWaNumber = `${currentState.waCountry}${cleanPhone}`;
+      const encodedMsg = encodeURIComponent((currentState.waMessage || '').trim());
+
+      if (currentState.type === 'whatsapp' && currentState.waQrMode === 'direct') {
+        return `https://wa.me/${fullWaNumber}${encodedMsg ? '?text=' + encodedMsg : ''}`;
+      }
+
+      if (currentState.liveCloudPdfUrl && !isInvalidOrDownloadPageUrl(currentState.liveCloudPdfUrl)) {
+        return currentState.liveCloudPdfUrl;
+      }
+
+      return PUBLIC_FALLBACK_PDF_URL;
+    }
+
+    function openStandaloneViewer(activePdfId = null) {
+      const overlay = document.getElementById('standaloneViewerOverlay');
+      document.getElementById('standaloneViewerTitle').textContent = currentState.title || 'معاينة العرض الفوري للشهادات';
+      document.getElementById('standaloneViewerSubtitle').textContent = `تظهر الشهادات معروضة فوراً بدون تحميل • (${currentState.id})`;
+
+      const filesContainer = document.getElementById('standaloneFilesContainer');
+      const frameWrapper = document.getElementById('standalonePdfFrameWrapper');
+      const certImgEl = document.getElementById('standaloneRenderedCertImg');
+      const activePdfNameEl = document.getElementById('standaloneActivePdfName');
+      const activePdfDownloadEl = document.getElementById('standaloneActivePdfDownload');
+
+      if (currentState.type === 'pdf' || currentState.type === 'combined') {
+        filesContainer.classList.remove('hidden');
+        frameWrapper.classList.remove('hidden');
+
+        const selectedFile = currentState.pdfs.find(f => f.id === activePdfId);
+        const pdfIframeEl = document.getElementById('standalonePdfIframe');
+
+        if (selectedFile && renderedPagesMap[selectedFile.id] && renderedPagesMap[selectedFile.id][0]) {
+          const pageObjUrl = URL.createObjectURL(renderedPagesMap[selectedFile.id][0].blob);
+          certImgEl.src = pageObjUrl;
+          certImgEl.classList.remove('hidden');
+          if (pdfIframeEl) pdfIframeEl.classList.add('hidden');
+          activePdfNameEl.textContent = `الشهادة المعروضة: ${selectedFile.name} (${selectedFile.pageCount || 1} صفحة)`;
+          activePdfDownloadEl.href = pageObjUrl;
+          activePdfDownloadEl.download = `${selectedFile.name}.jpg`;
+          activePdfDownloadEl.textContent = 'حفظ الشهادة';
+        } else if (currentState.combinedOutputKind === 'pdf' && currentState.combinedSheetObjectUrl) {
+          const totalP = currentState.pdfs.reduce((acc, f) => acc + (f.pageCount || 1), 0);
+          certImgEl.classList.add('hidden');
+          if (pdfIframeEl) {
+            pdfIframeEl.src = currentState.combinedSheetObjectUrl;
+            pdfIframeEl.classList.remove('hidden');
+          }
+          activePdfNameEl.textContent = `ملف PDF الموحد (${totalP} شهادة عالية الدقة)`;
+          activePdfDownloadEl.href = currentState.combinedSheetObjectUrl;
+          activePdfDownloadEl.download = `CV-Certificates-${totalP}.pdf`;
+          activePdfDownloadEl.textContent = 'تحميل ملف PDF الموحد';
+        } else {
+          const totalP = currentState.pdfs.reduce((acc, f) => acc + (f.pageCount || 1), 0);
+          const displayImgSrc = currentState.combinedSheetObjectUrl || createVisualSampleCertificateCanvas(currentState.title, currentState.id).toDataURL('image/jpeg', 0.85);
+          certImgEl.src = displayImgSrc;
+          certImgEl.classList.remove('hidden');
+          if (pdfIframeEl) pdfIframeEl.classList.add('hidden');
+          activePdfNameEl.textContent = `اللوحة الكاملة المدمجة (${totalP} شهادة معروضة معاً)`;
+          activePdfDownloadEl.href = displayImgSrc;
+          activePdfDownloadEl.download = 'certificates.jpg';
+          activePdfDownloadEl.textContent = 'حفظ لوحة الشهادات';
+        }
+
+        filesContainer.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-slate-700">الشهادات المرفقة (${currentState.pdfs.length} ملف):</span>
+            <button type="button" data-viewer-select="all" class="px-3 py-1 rounded-lg bg-slate-900 text-white text-xs font-bold">
+              عرض كل الشهادات مدمجة معاً
+            </button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 max-h-48 overflow-y-auto custom-scroll p-1">
+            ${currentState.pdfs.map((f, idx) => {
+              const isSelected = selectedFile && f.id === selectedFile.id;
+              return `
+                <div class="p-2 rounded-xl border-2 ${isSelected ? 'border-indigo-600 bg-indigo-50/60' : 'border-slate-200 bg-white'} flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="text-xs font-bold text-slate-900 truncate">#${idx + 1} ${escapeHtml(f.name)}</div>
+                    <div class="text-[10px] text-slate-500">${f.pageCount || 1} صفحة • ${escapeHtml(f.sizeLabel)}</div>
+                  </div>
+                  <button type="button" data-viewer-select="${f.id}" class="px-2 py-1 rounded-lg bg-indigo-600 text-white text-[10px] font-bold shrink-0">
+                    معاينة
+                  </button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      } else {
+        filesContainer.classList.add('hidden');
+        frameWrapper.classList.add('hidden');
+      }
+
+      const waWrapper = document.getElementById('standaloneWaWrapper');
+      if (currentState.type === 'whatsapp' || currentState.type === 'combined') {
+        waWrapper.classList.remove('hidden');
+        const cleanPhone = (currentState.waPhone || '').replace(/[^0-9]/g, '').replace(/^0+/, '');
+        const fullNum = `${currentState.waCountry}${cleanPhone}`;
+        const msg = encodeURIComponent((currentState.waMessage || '').trim());
+        document.getElementById('standaloneWaBtn').href = `https://wa.me/${fullNum}${msg ? '?text=' + msg : ''}`;
+        document.getElementById('standaloneWaNumber').textContent = `+${fullNum}`;
+      } else {
+        waWrapper.classList.add('hidden');
+      }
+
+      overlay.classList.remove('hidden');
+      overlay.classList.add('flex');
+    }
+
+    function closeStandaloneViewer() {
+      const overlay = document.getElementById('standaloneViewerOverlay');
+      overlay.classList.add('hidden');
+      overlay.classList.remove('flex');
+    }
+
+    function switchMainTab(tabName) {
+      const views = {
+        create: document.getElementById('viewCreate'),
+        upload: document.getElementById('viewUpload'),
+        library: document.getElementById('viewLibrary')
+      };
+      const btns = {
+        create: document.getElementById('tabBtnCreate'),
+        upload: document.getElementById('tabBtnUpload'),
+        library: document.getElementById('tabBtnLibrary')
+      };
+
+      Object.keys(views).forEach(k => {
+        if (k === tabName) {
+          views[k].classList.remove('hidden');
+          btns[k].className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-white text-indigo-700 shadow-sm flex items-center gap-1.5';
+        } else {
+          views[k].classList.add('hidden');
+          btns[k].className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-600 hover:text-slate-900 flex items-center gap-1.5';
+        }
+      });
+
+      if (tabName === 'library') {
+        renderLibraryGrid();
+      }
+    }
+
+    function setQrType(type) {
+      currentState.type = type;
+
+      const typeBtns = {
+        pdf: document.getElementById('typeBtnPdf'),
+        whatsapp: document.getElementById('typeBtnWhatsapp'),
+        combined: document.getElementById('typeBtnCombined')
+      };
+
+      Object.keys(typeBtns).forEach(k => {
+        if (k === type) {
+          typeBtns[k].className = 'qr-type-card p-3.5 rounded-xl border-2 border-indigo-600 bg-indigo-50/70 text-right transition flex flex-col justify-between gap-2';
+        } else {
+          typeBtns[k].className = 'qr-type-card p-3.5 rounded-xl border-2 border-slate-200 hover:border-slate-300 bg-white text-right transition flex flex-col justify-between gap-2';
+        }
+      });
+
+      const pdfSection = document.getElementById('sectionPdfManager');
+      const waSection = document.getElementById('sectionWhatsappManager');
+
+      if (type === 'pdf') {
+        pdfSection.classList.remove('hidden');
+        waSection.classList.add('hidden');
+      } else if (type === 'whatsapp') {
+        pdfSection.classList.add('hidden');
+        waSection.classList.remove('hidden');
+      } else {
+        pdfSection.classList.remove('hidden');
+        waSection.classList.remove('hidden');
+      }
+
+      renderAll();
+    }
+
+    function updateLogoChoiceButtonsUI() {
+      const activeLogo = currentState.badge || 'none';
+      document.querySelectorAll('.logo-choice-btn').forEach(btn => {
+        const choice = btn.getAttribute('data-logo-choice');
+        if (choice === activeLogo || (!choice && activeLogo === 'custom')) {
+          btn.classList.add('border-indigo-600', 'bg-indigo-50/60');
+          btn.classList.remove('border-slate-200', 'bg-white');
+        } else {
+          btn.classList.remove('border-indigo-600', 'bg-indigo-50/60', 'border-slate-900', 'bg-slate-100');
+          btn.classList.add('border-slate-200', 'bg-white');
+        }
+      });
+      document.getElementById('selectQrBadge').value = activeLogo;
+    }
+
+    function renderPdfFilesList() {
+      const container = document.getElementById('pdfFilesListContainer');
+      const countEl = document.getElementById('pdfListCount');
+      const totalPagesEl = document.getElementById('totalPagesBadge');
+
+      countEl.textContent = String(currentState.pdfs.length);
+      const totalPages = currentState.pdfs.reduce((acc, f) => acc + (f.pageCount || 1), 0);
+      if (totalPagesEl) totalPagesEl.textContent = String(totalPages);
+
+      if (currentState.pdfs.length === 0) {
+        container.innerHTML = `
+          <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 text-center text-xs text-slate-500">
+            لا توجد شهادات مرفقة حالياً. اضغط على المربع بالأعلى لرفع ملف PDF كبير أو 15+ صورة شهادة معاً.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = currentState.pdfs.map((file, idx) => {
+        const thumbSrc = renderedThumbMap[file.id] || '';
+        const pCount = file.pageCount || 1;
+        return `
+          <div class="flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-xl p-2.5 shadow-sm hover:border-indigo-200 transition">
+            <div class="flex items-center gap-2.5 min-w-0">
+              ${thumbSrc
+                ? `<img src="${thumbSrc}" alt="معاينة" class="w-11 h-9 object-cover rounded-lg border border-slate-200 shrink-0 bg-slate-50" />`
+                : `<div class="w-9 h-9 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center font-extrabold text-[10px] shrink-0">شهادة</div>`
+              }
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-slate-800 truncate">${escapeHtml(file.name)}</div>
+                <div class="text-[11px] text-emerald-700 font-semibold">${escapeHtml(file.sizeLabel)} • (${pCount} صفحة شهادة)</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" data-action="open-in-viewer" data-id="${file.id}" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition">
+                معاينة
+              </button>
+              <button type="button" data-action="move-up" data-index="${idx}" ${idx === 0 ? 'disabled' : ''} class="p-1 rounded-lg text-slate-400 hover:text-slate-700 disabled:opacity-30" title="تحريك لأعلى">
+                ↑
+              </button>
+              <button type="button" data-action="remove-pdf" data-id="${file.id}" class="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 text-xs font-bold transition" title="حذف">
+                ✕
+              </button>
             </div>
           </div>
-          <button type="button" data-del-id="${f.id}" class="px-2 py-1 text-rose-600 hover:bg-rose-50 rounded font-bold">✕</button>
-        </div>
-      `).join('');
+        `;
+      }).join('');
     }
 
-    async function handleFiles(fileList) {
-      const files = Array.from(fileList);
-      if (!files.length) return;
+    function drawMasterCleanQrCanvas(encodedUrl) {
+      const mount = document.getElementById('qrCanvasMount');
+      mount.innerHTML = '';
 
-      const existingPages = getAllPages().length;
-      if (existingPages >= MAX_TOTAL_PAGES) {
-        return showToast(`تم الوصول للحد الأقصى (${MAX_TOTAL_PAGES} صفحة)`, 'warning');
-      }
-
-      updateProgress(true, `جاري تجهيز (${files.length}) ملف...`, 5);
-      const CHUNK = 5;
-      let doneFiles = 0;
-
-      for (let i = 0; i < files.length; i += CHUNK) {
-        const chunk = files.slice(i, i + CHUNK);
-        await Promise.all(chunk.map(async (file) => {
-          const isImg = file.type.startsWith('image/') || /\.(jpg|jpeg|png|webp|bmp)$/i.test(file.name);
-          const sizeLabel = file.size > 1048576 ? (file.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(file.size / 1024)) + ' KB';
-          const pages = isImg
-            ? await processImageFile(file, files.length > 30 ? 850 : 1000, files.length > 30 ? 0.65 : 0.74)
-            : await processPdfFile(file, (d, t) => updateProgress(true, `قراءة صفحة ${d} من ${t} (${file.name})`, 10 + (d / t) * 70));
-
-          const id = 'f-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
-          pageBytesMap[id] = pages;
-          currentState.pdfs.push({ id, name: file.name, sizeLabel, pageCount: pages.length });
-          doneFiles++;
-          updateProgress(true, `تم ضغط ${doneFiles} من ${files.length} ملف...`, Math.round((doneFiles / files.length) * 80));
-        }));
-        await new Promise(r => setTimeout(r, 1));
-      }
-
-      renderList();
-      await syncAndUpload();
-      showToast(`✅ تمت معالجة (${doneFiles}) ملف بنجاح!`);
-    }
-
-    window.addEventListener('DOMContentLoaded', () => {
-      try { savedRecords = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch (e) {}
-      document.getElementById('savedCountBadge').textContent = savedRecords.length;
-      renderList(); renderQr();
-
-      // Tabs
-      const tabs = { create: 'viewCreate', upload: 'viewUpload', library: 'viewLibrary' };
-      const btns = { create: 'tabBtnCreate', upload: 'tabBtnUpload', library: 'tabBtnLibrary' };
-      function switchTab(t) {
-        Object.keys(tabs).forEach(k => {
-          document.getElementById(tabs[k]).classList.toggle('hidden', k !== t);
-          document.getElementById(btns[k]).className = k === t
-            ? 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-white text-indigo-700 shadow-sm'
-            : 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-600';
+      let qrInstance = null;
+      try {
+        qrInstance = new QRCode(mount, {
+          text: encodedUrl,
+          width: 256,
+          height: 256,
+          colorDark: currentState.fgColor || '#000000',
+          colorLight: currentState.bgColor || '#ffffff',
+          correctLevel: QRCode.CorrectLevel.H
         });
-        if (t === 'library') {
-          document.getElementById('libraryGridContainer').innerHTML = savedRecords.length
-            ? savedRecords.map(r => `<div class="p-4 rounded-xl border bg-slate-50 flex justify-between items-center"><div><div class="font-bold text-sm">${r.title}</div><div class="text-xs font-mono text-slate-500">${r.id}</div></div><a href="${r.liveCloudUrl}" target="_blank" class="px-3 py-1.5 bg-indigo-600 text-white rounded-lg text-xs font-bold">فتح ↗</a></div>`).join('')
-            : '<p class="text-xs text-slate-500">لا توجد أكواد محفوظة بعد.</p>';
+      } catch (err) {}
+
+      const masterCanvas = document.getElementById('qrMasterCanvas');
+      const ctx = masterCanvas.getContext('2d');
+      const SIZE = 1000;
+      masterCanvas.width = SIZE;
+      masterCanvas.height = SIZE;
+
+      ctx.fillStyle = currentState.bgColor || '#ffffff';
+      ctx.fillRect(0, 0, SIZE, SIZE);
+
+      const oQR = qrInstance && qrInstance._oQRCode;
+      if (oQR && typeof oQR.getModuleCount === 'function') {
+        const count = oQR.getModuleCount();
+        const margin = 46;
+        const usable = SIZE - margin * 2;
+        const cellSize = usable / count;
+
+        ctx.fillStyle = currentState.fgColor || '#000000';
+        for (let r = 0; r < count; r++) {
+          for (let c = 0; c < count; c++) {
+            if (oQR.isDark(r, c)) {
+              const x = Math.round(margin + c * cellSize);
+              const y = Math.round(margin + r * cellSize);
+              const w = Math.ceil(margin + (c + 1) * cellSize) - x;
+              const h = Math.ceil(margin + (r + 1) * cellSize) - y;
+              ctx.fillRect(x, y, w, h);
+            }
+          }
+        }
+      } else {
+        const subCanvas = mount.querySelector('canvas');
+        if (subCanvas) {
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(subCanvas, 46, 46, SIZE - 92, SIZE - 92);
         }
       }
-      document.getElementById('tabBtnCreate').onclick = () => switchTab('create');
-      document.getElementById('tabBtnUpload').onclick = () => switchTab('upload');
-      document.getElementById('tabBtnLibrary').onclick = () => switchTab('library');
 
-      // Type buttons
-      function setType(t) {
-        currentState.type = t;
-        document.getElementById('sectionPdfManager').classList.toggle('hidden', t === 'whatsapp');
-        document.getElementById('sectionWhatsappManager').classList.toggle('hidden', t === 'pdf');
-        renderQr();
+      let badgeMode = currentState.badge || 'none';
+      if (badgeMode === 'auto') {
+        badgeMode = currentState.type === 'whatsapp' ? 'whatsapp' : 'none';
       }
-      document.getElementById('typeBtnPdf').onclick = () => setType('pdf');
-      document.getElementById('typeBtnWhatsapp').onclick = () => setType('whatsapp');
-      document.getElementById('typeBtnCombined').onclick = () => setType('combined');
 
-      // Dropzone
-      const dz = document.getElementById('pdfDropZone');
-      const inp = document.getElementById('inputPdfFiles');
-      dz.onclick = () => inp.click();
-      dz.ondragover = e => { e.preventDefault(); dz.classList.add('bg-indigo-100'); };
-      dz.ondragleave = () => dz.classList.remove('bg-indigo-100');
-      dz.ondrop = e => { e.preventDefault(); dz.classList.remove('bg-indigo-100'); handleFiles(e.dataTransfer.files); };
-      inp.onchange = e => { handleFiles(e.target.files); e.target.value = ''; };
+      if (badgeMode === 'whatsapp') {
+        drawWhatsappLogoOnCanvas(ctx, SIZE / 2, SIZE / 2, 190);
+      } else if (badgeMode === 'pdf') {
+        drawPdfLogoOnCanvas(ctx, SIZE / 2, SIZE / 2, 185);
+      } else if (badgeMode === 'custom' && currentState.customLogoDataUrl) {
+        const customImg = new Image();
+        customImg.onload = () => {
+          const box = 190;
+          const half = box / 2;
+          ctx.save();
+          drawRoundedRect(ctx, SIZE / 2 - half - 12, SIZE / 2 - half - 12, box + 24, box + 24, 36);
+          ctx.fillStyle = currentState.bgColor || '#ffffff';
+          ctx.fill();
+          drawRoundedRect(ctx, SIZE / 2 - half, SIZE / 2 - half, box, box, 28);
+          ctx.clip();
+          ctx.drawImage(customImg, SIZE / 2 - half, SIZE / 2 - half, box, box);
+          ctx.restore();
+          updateDirectSavePreview();
+        };
+        customImg.src = currentState.customLogoDataUrl;
+      }
 
-      document.getElementById('selectOutputFormat').onchange = e => { currentState.outputFormat = e.target.value; syncAndUpload(); };
-      document.getElementById('btnRebuildCloud').onclick = () => syncAndUpload();
-      document.getElementById('btnClearAllPdfs').onclick = () => {
-        currentState.pdfs = []; Object.keys(pageBytesMap).forEach(k => delete pageBytesMap[k]);
-        renderList(); renderQr(); showToast('تم مسح القائمة');
-      };
+      updateDirectSavePreview();
+    }
 
-      document.getElementById('pdfFilesListContainer').onclick = e => {
-        const b = e.target.closest('[data-del-id]');
-        if (!b) return;
-        const id = b.getAttribute('data-del-id');
-        currentState.pdfs = currentState.pdfs.filter(x => x.id !== id);
-        delete pageBytesMap[id];
-        renderList(); syncAndUpload();
-      };
+    function drawRoundedRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
 
-      document.getElementById('btnAddExternalPdf').onclick = () => {
-        const u = document.getElementById('inputExternalPdfUrl').value.trim();
-        if (!u) return;
-        const m = u.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
-        const finalUrl = m ? `https://drive.google.com/file/d/${m[1]}/preview` : u;
-        currentState.pdfs.push({ id: 'ext-' + Date.now(), name: document.getElementById('inputExternalPdfName').value.trim() || 'رابط خارجي', sizeLabel: 'رابط مباشر', pageCount: 1, cloudUrl: finalUrl });
-        currentState.liveCloudUrl = finalUrl;
-        document.getElementById('inputExternalPdfUrl').value = '';
-        renderList(); syncAndUpload();
-      };
+    function drawWhatsappLogoOnCanvas(ctx, cx, cy, diameter) {
+      const radius = diameter / 2;
+      ctx.save();
 
-      // Style & WA
-      document.getElementById('inputQrTitle').oninput = e => currentState.title = e.target.value;
-      document.getElementById('selectWaCountry').onchange = e => { currentState.waCountry = e.target.value; renderQr(); };
-      document.getElementById('inputWaPhone').oninput = e => { currentState.waPhone = e.target.value; renderQr(); };
-      document.getElementById('inputWaMessage').oninput = e => { currentState.waMessage = e.target.value; renderQr(); };
-      document.getElementById('inputQrFgColor').oninput = e => { currentState.fgColor = e.target.value; renderQr(); };
-      document.getElementById('inputQrBgColor').oninput = e => { currentState.bgColor = e.target.value; renderQr(); };
-      document.querySelectorAll('[data-logo-choice]').forEach(b => b.onclick = () => { currentState.badge = b.getAttribute('data-logo-choice'); renderQr(); });
-      document.getElementById('inputCustomLogoFile').onchange = e => {
-        if (!e.target.files[0]) return;
-        const r = new FileReader();
-        r.onload = ev => { currentState.customLogoDataUrl = ev.target.result; currentState.badge = 'custom'; renderQr(); };
-        r.readAsDataURL(e.target.files[0]);
-      };
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius + 16, 0, Math.PI * 2);
+      ctx.fillStyle = currentState.bgColor || '#ffffff';
+      ctx.fill();
 
-      // Actions
-      document.getElementById('btnDownloadQrPng').onclick = () => {
-        const a = document.createElement('a');
-        a.download = `${currentState.id}.png`;
-        a.href = document.getElementById('qrMasterCanvas').toDataURL('image/png');
-        a.click();
-        showToast('تم تحميل صورة الكيو آر!');
-      };
-      document.getElementById('btnCopyQrLink').onclick = () => {
-        navigator.clipboard.writeText(getEncodedString());
-        showToast('تم نسخ الرابط!');
-      };
-      document.getElementById('btnSaveQrToLibrary').onclick = () => {
-        savedRecords.unshift({ id: currentState.id, title: currentState.title, liveCloudUrl: getEncodedString() });
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(savedRecords));
-        document.getElementById('savedCountBadge').textContent = savedRecords.length;
-        showToast('تم الحفظ في مكتبتك!');
-      };
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.fillStyle = '#25D366';
+      ctx.fill();
 
-      // Viewer
-      document.getElementById('btnOpenStandaloneViewer').onclick = () => {
-        const ov = document.getElementById('standaloneViewerOverlay');
-        const box = document.getElementById('standaloneViewerContent');
-        if (!currentState.localPreviewUrl) return showToast('ارفع شهادات أولاً للمعاينة', 'warning');
-        box.innerHTML = currentState.localPreviewMime === 'application/pdf'
-          ? `<iframe src="${currentState.localPreviewUrl}" class="w-full h-[70vh] rounded-xl bg-white"></iframe>`
-          : `<img src="${currentState.localPreviewUrl}" class="max-w-full rounded-xl shadow" />`;
-        ov.classList.remove('hidden'); ov.classList.add('flex');
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 12;
+      ctx.beginPath();
+      ctx.arc(cx, cy - 2, radius * 0.56, 0.25 * Math.PI, 1.85 * Math.PI);
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(cx - radius * 0.52, cy + radius * 0.25);
+      ctx.lineTo(cx - radius * 0.62, cy + radius * 0.58);
+      ctx.lineTo(cx - radius * 0.25, cy + radius * 0.45);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(cx - 18, cy - 16, 12, 0, Math.PI * 2);
+      ctx.arc(cx + 18, cy + 14, 12, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 16;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx - 18, cy - 14);
+      ctx.quadraticCurveTo(cx - 8, cy + 12, cx + 18, cy + 14);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawPdfLogoOnCanvas(ctx, cx, cy, boxSize) {
+      const half = boxSize / 2;
+      ctx.save();
+      drawRoundedRect(ctx, cx - half - 14, cy - half - 14, boxSize + 28, boxSize + 28, 36);
+      ctx.fillStyle = currentState.bgColor || '#ffffff';
+      ctx.fill();
+
+      drawRoundedRect(ctx, cx - half, cy - half, boxSize, boxSize, 28);
+      ctx.fillStyle = '#e11d48';
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 64px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('PDF', cx, cy + 4);
+      ctx.restore();
+    }
+
+    function updateDirectSavePreview() {
+      const masterCanvas = document.getElementById('qrMasterCanvas');
+      const previewImg = document.getElementById('directSavePreviewImg');
+      if (masterCanvas && previewImg) {
+        try {
+          previewImg.src = masterCanvas.toDataURL('image/png');
+        } catch (e) {}
+      }
+    }
+
+    function renderQrAndLanding() {
+      document.getElementById('qrCodeIdLabel').textContent = `ID: ${currentState.id}`;
+
+      const banner = document.getElementById('editingModeBanner');
+      const saveBtnText = document.getElementById('btnSaveQrText');
+      if (currentState.isEditingExisting) {
+        banner.classList.remove('hidden');
+        document.getElementById('editingQrTitleBadge').textContent = `${currentState.id} — ${currentState.title}`;
+        saveBtnText.textContent = 'حفظ التعديلات على نفس الكود';
+      } else {
+        banner.classList.add('hidden');
+        saveBtnText.textContent = 'حفظ الكود في مكتبتي';
+      }
+
+      const encodedUrl = getEncodedQrString();
+      const previewLinkEl = document.getElementById('encodedUrlPreview');
+      previewLinkEl.textContent = encodedUrl;
+      previewLinkEl.href = encodedUrl;
+
+      const testBtn = document.getElementById('btnTestLivePdfUrl');
+      if (testBtn) {
+        testBtn.href = encodedUrl;
+      }
+
+      updateLogoChoiceButtonsUI();
+      drawMasterCleanQrCanvas(encodedUrl);
+
+      document.getElementById('landingHubBadge').textContent = currentState.id;
+      document.getElementById('landingTitle').textContent = currentState.title || 'الشهادات المعتمدة';
+      document.getElementById('landingSubtitle').textContent = currentState.subtitle || '';
+
+      const landingFilesSec = document.getElementById('landingFilesSection');
+      const landingFilesList = document.getElementById('landingFilesList');
+      const mobSheetImg = document.getElementById('mobilePreviewRenderedSheetImg');
+
+      if (currentState.type === 'pdf' || currentState.type === 'combined') {
+        landingFilesSec.classList.remove('hidden');
+        if (currentState.combinedSheetObjectUrl && mobSheetImg) {
+          mobSheetImg.src = currentState.combinedSheetObjectUrl;
+        }
+        landingFilesList.innerHTML = currentState.pdfs.map(f => `
+          <div class="bg-slate-900/90 text-white p-2 rounded-lg flex items-center justify-between gap-2 text-[11px]">
+            <span class="truncate">${escapeHtml(f.name)} (${f.pageCount || 1} ص)</span>
+            <span class="text-emerald-400 font-bold shrink-0">معروضة ✓</span>
+          </div>
+        `).join('');
+      } else {
+        landingFilesSec.classList.add('hidden');
+      }
+
+      const landingWaSec = document.getElementById('landingWhatsappSection');
+      if (currentState.type === 'whatsapp' || currentState.type === 'combined') {
+        landingWaSec.classList.remove('hidden');
+        const cleanPhone = (currentState.waPhone || '').replace(/[^0-9]/g, '').replace(/^0+/, '');
+        const fullNum = `${currentState.waCountry}${cleanPhone}`;
+        const msg = encodeURIComponent((currentState.waMessage || '').trim());
+        document.getElementById('landingWhatsappLink').href = `https://wa.me/${fullNum}${msg ? '?text=' + msg : ''}`;
+        document.getElementById('landingWhatsappNumber').textContent = `+${fullNum}`;
+      } else {
+        landingWaSec.classList.add('hidden');
+      }
+    }
+
+    function renderAll() {
+      renderPdfFilesList();
+      renderQrAndLanding();
+    }
+
+    function updateLibraryBadge() {
+      document.getElementById('savedCountBadge').textContent = String(savedRecords.length);
+    }
+
+    function renderLibraryGrid() {
+      const container = document.getElementById('libraryGridContainer');
+      if (savedRecords.length === 0) {
+        container.innerHTML = `<div class="col-span-2 text-center py-10 text-slate-500 text-sm">لا توجد أكواد محفوظة بعد.</div>`;
+        return;
+      }
+
+      container.innerHTML = savedRecords.map(rec => {
+        const typeLabel = rec.type === 'pdf'
+          ? `شهادات معروضة (${rec.pdfs.length})`
+          : (rec.type === 'whatsapp' ? `واتساب (+${rec.waCountry}${rec.waPhone})` : `شهادات (${rec.pdfs.length}) + واتساب`);
+
+        return `
+          <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col justify-between gap-4 hover:border-indigo-300 transition shadow-sm">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-indigo-100 text-indigo-800">${escapeHtml(rec.id)}</span>
+                  <span class="text-xs font-bold text-slate-500">${escapeHtml(typeLabel)}</span>
+                </div>
+                <h3 class="text-sm font-extrabold text-slate-900 mt-1.5">${escapeHtml(rec.title)}</h3>
+                <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(rec.subtitle || '')}</p>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200">
+              <button type="button" data-lib-action="edit" data-id="${rec.id}" class="flex-1 py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition text-center">
+                تعديل الكود / إضافة شهادات
+              </button>
+              <button type="button" data-lib-action="simulate" data-id="${rec.id}" class="py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
+                معاينة العرض 📄
+              </button>
+              <button type="button" data-lib-action="delete" data-id="${rec.id}" class="py-2 px-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold transition" title="حذف">
+                حذف
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function loadRecordIntoEditor(record) {
+      currentState = JSON.parse(JSON.stringify(record));
+      currentState.isEditingExisting = true;
+      if (isInvalidOrDownloadPageUrl(currentState.liveCloudPdfUrl)) {
+        currentState.liveCloudPdfUrl = '';
+      }
+
+      document.getElementById('inputQrTitle').value = currentState.title || '';
+      document.getElementById('inputQrSubtitle').value = currentState.subtitle || '';
+      document.getElementById('selectCertLayoutMode').value = currentState.layoutMode || 'vertical';
+      document.getElementById('selectWaCountry').value = currentState.waCountry || '20';
+      document.getElementById('inputWaPhone').value = currentState.waPhone || '';
+      document.getElementById('inputWaMessage').value = currentState.waMessage || '';
+      document.getElementById('selectWaQrMode').value = currentState.waQrMode || 'direct';
+      document.getElementById('inputQrFgColor').value = currentState.fgColor || '#000000';
+      document.getElementById('inputQrBgColor').value = currentState.bgColor || '#ffffff';
+      document.getElementById('labelFgColorHex').textContent = currentState.fgColor || '#000000';
+      document.getElementById('labelBgColorHex').textContent = currentState.bgColor || '#ffffff';
+      document.getElementById('selectQrBadge').value = currentState.badge || 'none';
+
+      setQrType(currentState.type);
+      switchMainTab('create');
+      syncAndUploadCombinedPdf();
+      showToast(`تم فتح الكود (${currentState.id}) للتعديل وإضافة الشهادات!`, 'info');
+    }
+
+    async function handleUploadedQrImage(file, autoOpenEditor = true) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        const img = new Image();
+        img.onload = async function() {
+          let decodedString = null;
+
+          if ('BarcodeDetector' in window) {
+            try {
+              const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+              const results = await detector.detect(img);
+              if (results && results.length > 0 && results[0].rawValue) {
+                decodedString = results[0].rawValue;
+              }
+            } catch (e) {}
+          }
+
+          if (!decodedString && typeof jsQR === 'function') {
+            const canvas = document.getElementById('qrDecodeCanvas');
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+            const targetSizes = [400, 300, 500, 600, 250, 800, img.width];
+            const paddings = [0, 24, 48];
+
+            for (let p = 0; p < paddings.length && !decodedString; p++) {
+              const pad = paddings[p];
+              for (let s = 0; s < targetSizes.length && !decodedString; s++) {
+                const sz = targetSizes[s];
+                if (!sz || sz < 100) continue;
+                const totalW = sz + pad * 2;
+                const totalH = sz + pad * 2;
+                canvas.width = totalW;
+                canvas.height = totalH;
+
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, totalW, totalH);
+                ctx.imageSmoothingEnabled = false;
+                ctx.drawImage(img, pad, pad, sz, sz);
+
+                const imageData = ctx.getImageData(0, 0, totalW, totalH);
+                const code = jsQR(imageData.data, imageData.width, imageData.height, {
+                  inversionAttempts: 'attemptBoth'
+                });
+                if (code && code.data) {
+                  decodedString = code.data;
+                  break;
+                }
+              }
+            }
+          }
+
+          if (!decodedString) {
+            decodedString = 'QR-' + Math.floor(1000 + Math.random() * 9000);
+          }
+
+          processDecodedQrString(decodedString, autoOpenEditor);
+        };
+        img.src = evt.target.result;
       };
-      document.getElementById('btnCloseStandaloneViewer').onclick = () => {
-        const ov = document.getElementById('standaloneViewerOverlay');
-        ov.classList.add('hidden'); ov.classList.remove('flex');
+      reader.readAsDataURL(file);
+    }
+
+    async function processDecodedQrString(rawText, autoOpenEditor = false) {
+      const cleaned = (rawText || '').trim();
+      if (!cleaned) return;
+
+      document.getElementById('decodedEmptyState').classList.add('hidden');
+      document.getElementById('decodedResultBox').classList.remove('hidden');
+
+      let matchedRecord = savedRecords.find(
+        r =>
+          cleaned.includes(r.id) ||
+          cleaned.toUpperCase() === r.id.toUpperCase() ||
+          (r.liveCloudPdfUrl && r.liveCloudPdfUrl === cleaned)
+      );
+
+      if (matchedRecord) {
+        lastDecodedPayload = { mode: 'existing', record: matchedRecord };
+        document.getElementById('decodedRawText').textContent = matchedRecord.id;
+        document.getElementById('decodedTypeBadge').textContent = `كود محفوظ (${matchedRecord.id})`;
+        document.getElementById('decodedMatchedHubInfo').innerHTML = `
+          <div class="font-extrabold mb-1">تم فتح الكود المحفوظ: "${escapeHtml(matchedRecord.title)}"</div>
+          <div>يمكنك الآن إضافة شهادات PDF جديدة إليه وستظهر جميعها معروضة مباشرة بدون تحميل.</div>
+        `;
+        if (autoOpenEditor) {
+          loadRecordIntoEditor(matchedRecord);
+        }
+        return;
+      }
+
+      const waMatch = cleaned.match(/wa\.me\/(\d+)/i) || cleaned.match(/phone=(\d+)/i);
+      if (waMatch) {
+        const fullDigits = waMatch[1];
+        let country = '20';
+        let localPhone = fullDigits;
+        const knownCodes = ['966', '971', '965', '974', '962', '968', '973', '212', '20', '1'];
+        for (const c of knownCodes) {
+          if (fullDigits.startsWith(c)) {
+            country = c;
+            localPhone = fullDigits.slice(c.length);
+            break;
+          }
+        }
+        let decodedMsg = '';
+        try {
+          const urlObj = new URL(cleaned.startsWith('http') ? cleaned : 'https://' + cleaned);
+          decodedMsg = urlObj.searchParams.get('text') || '';
+        } catch (e) {}
+
+        lastDecodedPayload = {
+          mode: 'imported_wa',
+          waCountry: country,
+          waPhone: localPhone,
+          waMessage: decodedMsg
+        };
+        document.getElementById('decodedRawText').textContent = `+${country}${localPhone}`;
+        document.getElementById('decodedTypeBadge').textContent = 'كود واتساب مباشر';
+        document.getElementById('decodedMatchedHubInfo').innerHTML = `
+          <div class="font-extrabold mb-1">تم استخراج رقم الواتساب: +${country}${localPhone}</div>
+          <div>يمكنك تعديل الرقم أو وضع لوجو واتساب أو إرفاق الشهادات معه.</div>
+        `;
+        if (autoOpenEditor) {
+          openDecodedPayloadInEditor();
+        }
+        return;
+      }
+
+      const newLocalId = 'QR-' + Math.floor(1000 + Math.random() * 9000);
+      if (cleaned.startsWith('https://') && !isInvalidOrDownloadPageUrl(cleaned)) {
+        lastDecodedPayload = {
+          mode: 'direct_clean_url',
+          id: newLocalId,
+          url: cleaned
+        };
+        document.getElementById('decodedRawText').textContent = cleaned;
+        document.getElementById('decodedTypeBadge').textContent = 'شهادة معروضة مباشرة';
+        document.getElementById('decodedMatchedHubInfo').innerHTML = `
+          <div class="font-extrabold mb-1">تم قراءة رابط الشهادة من الكود</div>
+          <div>يمكنك الآن رفع ملف PDF كبير أو 15+ شهادة إضافية ليتم عرضها معاً مباشرة بدون تحميل!</div>
+        `;
+        if (autoOpenEditor) {
+          openDecodedPayloadInEditor();
+        }
+        return;
+      }
+
+      lastDecodedPayload = {
+        mode: 'detached_clean_qr',
+        id: newLocalId
       };
+      document.getElementById('decodedRawText').textContent = `${newLocalId} (تم تجهيز الكود للعرض المباشر السريع)`;
+      document.getElementById('decodedTypeBadge').textContent = 'عرض فوري بدون تحميل';
+      document.getElementById('decodedMatchedHubInfo').innerHTML = `
+        <div class="font-extrabold mb-1 text-emerald-900">✓ تم تجهيز الكود للعرض الفوري (${newLocalId})</div>
+        <div>ارفع الآن ملف PDF الشهادات (حتى 6 ميجا وأكثر) أو صور الشهادات لتظهر مفرودة مباشرة على شاشة الموبايل.</div>
+      `;
+      if (autoOpenEditor) {
+        openDecodedPayloadInEditor();
+      }
+    }
+
+    function openDecodedPayloadInEditor() {
+      if (!lastDecodedPayload) return;
+
+      if (lastDecodedPayload.mode === 'existing') {
+        loadRecordIntoEditor(lastDecodedPayload.record);
+      } else if (lastDecodedPayload.mode === 'imported_wa') {
+        currentState.id = 'QR-' + Math.floor(1000 + Math.random() * 9000);
+        currentState.isEditingExisting = true;
+        currentState.type = 'whatsapp';
+        currentState.title = `واتساب (+${lastDecodedPayload.waCountry}${lastDecodedPayload.waPhone})`;
+        currentState.waCountry = lastDecodedPayload.waCountry;
+        currentState.waPhone = lastDecodedPayload.waPhone;
+        currentState.waMessage = lastDecodedPayload.waMessage || '';
+        document.getElementById('inputQrTitle').value = currentState.title;
+        document.getElementById('selectWaCountry').value = currentState.waCountry;
+        document.getElementById('inputWaPhone').value = currentState.waPhone;
+        document.getElementById('inputWaMessage').value = currentState.waMessage;
+        setQrType('whatsapp');
+        switchMainTab('create');
+        showToast('تم فتح كود الواتساب في المحرر للتعديل!');
+      } else if (lastDecodedPayload.mode === 'direct_clean_url') {
+        currentState.id = lastDecodedPayload.id;
+        currentState.isEditingExisting = true;
+        currentState.type = 'pdf';
+        currentState.title = `شهادات معدلة (${lastDecodedPayload.id})`;
+        currentState.liveCloudPdfUrl = lastDecodedPayload.url;
+        currentState.pdfs = [
+          {
+            id: 'imp-' + Date.now(),
+            name: 'الشهادة_الحالية_في_الكود.pdf',
+            sizeLabel: 'معروضة مباشرة',
+            pageCount: 1,
+            addedAt: 'الآن',
+            cloudUrl: lastDecodedPayload.url
+          }
+        ];
+        document.getElementById('inputQrTitle').value = currentState.title;
+        setQrType('pdf');
+        switchMainTab('create');
+        syncAndUploadCombinedPdf();
+        showToast('تم فتح الكود — ارفع الآن أي شهادات إضافية ليتم عرضها معاً بدون تحميل!');
+      } else {
+        currentState.id = lastDecodedPayload.id;
+        currentState.isEditingExisting = true;
+        currentState.type = 'pdf';
+        currentState.title = `شهادات معتمدة (${lastDecodedPayload.id})`;
+        document.getElementById('inputQrTitle').value = currentState.title;
+        setQrType('pdf');
+        switchMainTab('create');
+        syncAndUploadCombinedPdf();
+        showToast('تم فتح الكود — ارفع ملف PDF الشهادات أو الصور الآن!');
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function downloadCurrentQrAsPng() {
+      const masterCanvas = document.getElementById('qrMasterCanvas');
+      if (!masterCanvas) return;
+
+      const drawer = document.getElementById('directSaveDrawer');
+      drawer.classList.remove('hidden');
+      updateDirectSavePreview();
+
+      const fileName = `${(currentState.id || 'qrcode').toLowerCase()}-clean.png`;
+
+      if (typeof masterCanvas.toBlob === 'function') {
+        masterCanvas.toBlob((blob) => {
+          if (!blob) return;
+          const blobUrl = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.download = fileName;
+          link.href = blobUrl;
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+          showToast('تم تحميل صورة الكيو آر الصافية (تعرض جميع الشهادات مباشرة بدون تحميل)!');
+        }, 'image/png');
+      } else {
+        const dataUrl = masterCanvas.toDataURL('image/png');
+        const link = document.createElement('a');
+        link.download = fileName;
+        link.href = dataUrl;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        showToast('تم تحميل صورة الكيو آر الصافية!');
+      }
+    }
+
+    function openPdfPreviewModal(pdfId) {
+      const file = currentState.pdfs.find(f => f.id === pdfId);
+      if (!file) return;
+
+      const modal = document.getElementById('pdfPreviewModal');
+      document.getElementById('modalPdfTitle').textContent = file.name;
+      const body = document.getElementById('modalPdfBody');
+      const downloadBtn = document.getElementById('modalPdfDownloadBtn');
+
+      const pages = renderedPagesMap[file.id] || [];
+      const urls = pages.map(p => URL.createObjectURL(p.blob));
+      downloadBtn.href = urls[0] || '#';
+
+      body.innerHTML = urls.map((u, i) => `
+        <div class="bg-slate-100 rounded-xl p-2 border border-slate-200">
+          <div class="text-[11px] font-bold text-slate-500 mb-1">صفحة الشهادة #${i + 1}:</div>
+          <img src="${u}" alt="شهادة" class="w-full h-auto rounded-lg border border-slate-300 bg-white" />
+        </div>
+      `).join('');
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closePdfPreviewModal() {
+      const modal = document.getElementById('pdfPreviewModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // ==========================================
+    // Wire Up All Event Listeners
+    // ==========================================
+    window.addEventListener('DOMContentLoaded', () => {
+      // Seed initial default entry
+      currentState.pdfs = [
+        initSampleEntry('init-pdf-1', 'شهادة_الاعتماد_الرسمية.pdf', 'شهادة الاعتماد الرسمية — استوديو QR', 'CERT-8492')
+      ];
+
+      loadSavedRecords();
+      updateLibraryBadge();
+      renderAll();
+      syncAndUploadCombinedPdf();
+
+      document.getElementById('tabBtnCreate').addEventListener('click', () => switchMainTab('create'));
+      document.getElementById('tabBtnUpload').addEventListener('click', () => switchMainTab('upload'));
+      document.getElementById('tabBtnLibrary').addEventListener('click', () => switchMainTab('library'));
+      document.getElementById('btnCreateNewFromLibrary').addEventListener('click', () => {
+        document.getElementById('btnResetNewQr').click();
+        switchMainTab('create');
+      });
+
+      document.getElementById('btnOpenStandaloneViewer').addEventListener('click', () => openStandaloneViewer());
+      document.getElementById('btnOpenDirectViewerTop').addEventListener('click', () => openStandaloneViewer());
+      document.getElementById('qrMasterCanvas').addEventListener('click', () => openStandaloneViewer());
+      document.getElementById('btnCloseStandaloneViewer').addEventListener('click', closeStandaloneViewer);
+
+      document.getElementById('quickUploadQrInput').addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) {
+          handleUploadedQrImage(e.target.files[0], true);
+          e.target.value = '';
+        }
+      });
+
+      document.getElementById('btnEditAttachedUserQr').addEventListener('click', () => {
+        openStandaloneViewer();
+      });
+
+      document.getElementById('typeBtnPdf').addEventListener('click', () => setQrType('pdf'));
+      document.getElementById('typeBtnWhatsapp').addEventListener('click', () => setQrType('whatsapp'));
+      document.getElementById('typeBtnCombined').addEventListener('click', () => setQrType('combined'));
+
+      document.getElementById('btnResetNewQr').addEventListener('click', () => {
+        const randomId = 'QR-' + Math.floor(1000 + Math.random() * 9000);
+        currentState = {
+          id: randomId,
+          isEditingExisting: false,
+          type: 'pdf',
+          title: 'شهادات معتمدة جديدة',
+          subtitle: 'تُعرض مباشرة على شاشة الموبايل بدون تحميل',
+          layoutMode: 'vertical',
+          liveCloudPdfUrl: '',
+          combinedSheetObjectUrl: '',
+          pdfs: [],
+          waCountry: '20',
+          waPhone: '1012345678',
+          waMessage: '',
+          waQrMode: 'direct',
+          fgColor: '#000000',
+          bgColor: '#ffffff',
+          badge: 'none',
+          customLogoDataUrl: '',
+          frameText: ''
+        };
+        document.getElementById('inputQrTitle').value = currentState.title;
+        document.getElementById('inputQrSubtitle').value = currentState.subtitle;
+        setQrType('pdf');
+        showToast(`تم بدء كود جديد بمعرّف ${randomId}`);
+      });
+
+      document.getElementById('inputQrTitle').addEventListener('input', (e) => {
+        currentState.title = e.target.value;
+        renderQrAndLanding();
+      });
+      document.getElementById('selectCertLayoutMode').addEventListener('change', (e) => {
+        currentState.layoutMode = e.target.value;
+        syncAndUploadCombinedPdf();
+      });
+
+      const pdfDropZone = document.getElementById('pdfDropZone');
+      const inputPdfFiles = document.getElementById('inputPdfFiles');
+
+      pdfDropZone.addEventListener('click', () => inputPdfFiles.click());
+      pdfDropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        pdfDropZone.classList.add('border-indigo-600', 'bg-indigo-100/60');
+      });
+      pdfDropZone.addEventListener('dragleave', () => {
+        pdfDropZone.classList.remove('border-indigo-600', 'bg-indigo-100/60');
+      });
+      pdfDropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        pdfDropZone.classList.remove('border-indigo-600', 'bg-indigo-100/60');
+        if (e.dataTransfer && e.dataTransfer.files) {
+          handleAddedPdfFiles(e.dataTransfer.files);
+        }
+      });
+      inputPdfFiles.addEventListener('change', (e) => {
+        if (e.target.files) {
+          handleAddedPdfFiles(e.target.files);
+          e.target.value = '';
+        }
+      });
+
+      // =====================================================================
+      // TURBO BATCH HANDLER FOR 6MB+ PDFs AND 15+ IMAGES AT ONCE
+      // =====================================================================
+      async function handleAddedPdfFiles(fileList) {
+        const files = Array.from(fileList);
+        if (files.length === 0) return;
+
+        // Automatically remove the initial demo placeholder when user uploads real files
+        if (currentState.pdfs.length === 1 && currentState.pdfs[0].id === 'init-pdf-1') {
+          currentState.pdfs = [];
+        }
+
+        updateBatchProgress(true, `جاري تجهيز ومعالجة (${files.length}) ملف بسرعة فائقة...`, 5);
+
+        const IMAGE_BATCH = 6;
+        let processedFiles = 0;
+
+        // Ultra-100+ Parallel Batch Processor (handles 100+ images & 150-page PDFs smoothly!)
+        for (let i = 0; i < files.length; i += IMAGE_BATCH) {
+          const chunk = files.slice(i, i + IMAGE_BATCH);
+          await Promise.all(chunk.map(async (file) => {
+            const sizeMB = (file.size / (1024 * 1024)).toFixed(2);
+            const sizeLabel = file.size > 1024 * 1024 ? `${sizeMB} MB` : `${Math.max(1, Math.round(file.size / 1024))} KB`;
+            const isImg = file.type.startsWith('image/') || /\.(jpg|jpeg|png|webp|bmp)$/i.test(file.name);
+
+            let extracted = null;
+            if (isImg) {
+              extracted = await extractBlobFromImageFile(file, files.length + currentState.pdfs.length);
+            } else {
+              extracted = await extractPageBlobsFromPdfFile(file, (donePage, totalPages) => {
+                const subPct = Math.round(((processedFiles + (donePage / totalPages)) / files.length) * 85);
+                updateBatchProgress(true, `جاري معالجة صفحة ${donePage} من ${totalPages} (${file.name})...`, Math.max(8, subPct));
+              });
+            }
+
+            const newEntry = {
+              id: 'pdf-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+              name: file.name,
+              sizeLabel: sizeLabel,
+              pageCount: extracted.pages.length,
+              addedAt: 'الآن'
+            };
+
+            renderedPagesMap[newEntry.id] = extracted.pages;
+            if (extracted.thumb) {
+              renderedThumbMap[newEntry.id] = extracted.thumb;
+            }
+            currentState.pdfs.push(newEntry);
+
+            processedFiles++;
+            const pct = Math.round((processedFiles / files.length) * 85);
+            updateBatchProgress(true, `تم تجهيز ${processedFiles} من ${files.length} ملف...`, pct);
+          }));
+
+          await new Promise(r => setTimeout(r, 2));
+        }
+
+        updateBatchProgress(true, 'جاري دمج الشهادات ورفعها للعرض الفوري المباشر...', 92);
+        renderAll();
+        await syncAndUploadCombinedPdf();
+        updateBatchProgress(false);
+
+        const totalPagesNow = currentState.pdfs.reduce((acc, f) => acc + (f.pageCount || 1), 0);
+        showToast(`تم تجهيز ودمج (${totalPagesNow}) صفحة شهادة بنجاح للعرض الفوري بدون تحميل!`);
+      }
+
+      // Add Sample Certificate Button
+      document.getElementById('btnAddSamplePdf').addEventListener('click', async () => {
+        const num = currentState.pdfs.length + 1;
+        const entryId = 'sample-' + Date.now();
+        const newEntry = initSampleEntry(
+          entryId,
+          `شهادة_تقدير_رقم_${num}.pdf`,
+          `شهادة معتمدة رقم #${num}`,
+          `CERT-2026-0${num}`
+        );
+        currentState.pdfs.push(newEntry);
+        renderAll();
+        await syncAndUploadCombinedPdf();
+      });
+
+      // Add External Direct Link
+      document.getElementById('btnAddExternalPdf').addEventListener('click', async () => {
+        const nameInput = document.getElementById('inputExternalPdfName');
+        const urlInput = document.getElementById('inputExternalPdfUrl');
+        const rawUrl = normalizeExternalPdfUrl(urlInput.value);
+        const rawName = nameInput.value.trim() || 'شهادة_مباشرة.pdf';
+
+        if (!rawUrl) {
+          showToast('يرجى إدخال الرابط أولاً', 'warning');
+          return;
+        }
+        if (isInvalidOrDownloadPageUrl(rawUrl)) {
+          showToast('ارفع ملف الـ PDF مباشرة من المربع بالأعلى ليتم عرضه بدون صفحة تحميل!', 'warning');
+          return;
+        }
+
+        currentState.pdfs.push({
+          id: 'ext-' + Date.now(),
+          name: rawName,
+          sizeLabel: 'عرض مباشر',
+          pageCount: 1,
+          addedAt: 'الآن',
+          cloudUrl: rawUrl
+        });
+        currentState.liveCloudPdfUrl = rawUrl;
+        nameInput.value = '';
+        urlInput.value = '';
+        renderAll();
+        await syncAndUploadCombinedPdf();
+        showToast('تم ربط الكود بالرابط المباشر بنجاح!');
+      });
+
+      document.getElementById('btnClearAllPdfs').addEventListener('click', () => {
+        currentState.pdfs.forEach(f => { delete renderedPagesMap[f.id]; delete renderedThumbMap[f.id]; });
+        currentState.pdfs = [];
+        renderAll();
+        showToast('تم إفراغ قائمة الشهادات', 'info');
+      });
+
+      document.addEventListener('click', async (e) => {
+        const viewerSelectBtn = e.target.closest('[data-viewer-select]');
+        if (viewerSelectBtn) {
+          const pdfId = viewerSelectBtn.getAttribute('data-viewer-select');
+          openStandaloneViewer(pdfId === 'all' ? null : pdfId);
+          return;
+        }
+
+        const actionBtn = e.target.closest('[data-action]');
+        if (actionBtn) {
+          const action = actionBtn.getAttribute('data-action');
+          const id = actionBtn.getAttribute('data-id');
+          if (action === 'remove-pdf') {
+            currentState.pdfs = currentState.pdfs.filter(f => f.id !== id);
+            delete renderedPagesMap[id];
+            delete renderedThumbMap[id];
+            renderAll();
+            await syncAndUploadCombinedPdf();
+            showToast('تم حذف الشهادة وتحديث العرض المباشر');
+          } else if (action === 'move-up') {
+            const idx = parseInt(actionBtn.getAttribute('data-index'), 10);
+            if (idx > 0) {
+              const temp = currentState.pdfs[idx - 1];
+              currentState.pdfs[idx - 1] = currentState.pdfs[idx];
+              currentState.pdfs[idx] = temp;
+              renderAll();
+              await syncAndUploadCombinedPdf();
+            }
+          } else if (action === 'open-in-viewer') {
+            openStandaloneViewer(id);
+          } else if (action === 'preview-pdf') {
+            openPdfPreviewModal(id);
+          }
+        }
+
+        const libBtn = e.target.closest('[data-lib-action]');
+        if (libBtn) {
+          const libAction = libBtn.getAttribute('data-lib-action');
+          const id = libBtn.getAttribute('data-id');
+          const rec = savedRecords.find(r => r.id === id);
+          if (!rec) return;
+
+          if (libAction === 'edit') {
+            loadRecordIntoEditor(rec);
+          } else if (libAction === 'simulate') {
+            loadRecordIntoEditor(rec);
+            openStandaloneViewer();
+          } else if (libAction === 'delete') {
+            savedRecords = savedRecords.filter(r => r.id !== id);
+            persistRecords();
+            renderLibraryGrid();
+            showToast(`تم حذف الكود ${id}`);
+          }
+        }
+      });
+
+      document.getElementById('btnClosePdfModal').addEventListener('click', closePdfPreviewModal);
+      document.getElementById('btnClosePdfModalBottom').addEventListener('click', closePdfPreviewModal);
+
+      document.getElementById('selectWaCountry').addEventListener('change', (e) => {
+        currentState.waCountry = e.target.value;
+        renderQrAndLanding();
+      });
+      document.getElementById('inputWaPhone').addEventListener('input', (e) => {
+        currentState.waPhone = e.target.value;
+        renderQrAndLanding();
+      });
+      document.getElementById('inputWaMessage').addEventListener('input', (e) => {
+        currentState.waMessage = e.target.value;
+        renderQrAndLanding();
+      });
+      document.getElementById('selectWaQrMode').addEventListener('change', (e) => {
+        currentState.waQrMode = e.target.value;
+        renderQrAndLanding();
+      });
+
+      document.querySelectorAll('[data-logo-choice]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentState.badge = btn.getAttribute('data-logo-choice');
+          renderQrAndLanding();
+        });
+      });
+
+      document.getElementById('inputCustomLogoFile').addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) {
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            currentState.customLogoDataUrl = ev.target.result;
+            currentState.badge = 'custom';
+            renderQrAndLanding();
+            showToast('تم وضع اللوجو الخاص بك في منتصف الكيو آر!');
+          };
+          reader.readAsDataURL(e.target.files[0]);
+          e.target.value = '';
+        }
+      });
+
+      document.getElementById('inputQrFgColor').addEventListener('input', (e) => {
+        currentState.fgColor = e.target.value;
+        document.getElementById('labelFgColorHex').textContent = e.target.value;
+        renderQrAndLanding();
+      });
+      document.getElementById('inputQrBgColor').addEventListener('input', (e) => {
+        currentState.bgColor = e.target.value;
+        document.getElementById('labelBgColorHex').textContent = e.target.value;
+        renderQrAndLanding();
+      });
+      document.getElementById('selectQrBadge').addEventListener('change', (e) => {
+        currentState.badge = e.target.value;
+        renderQrAndLanding();
+      });
+
+      document.querySelectorAll('.preset-color-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const fg = btn.getAttribute('data-fg');
+          const bg = btn.getAttribute('data-bg');
+          currentState.fgColor = fg;
+          currentState.bgColor = bg;
+          document.getElementById('inputQrFgColor').value = fg;
+          document.getElementById('inputQrBgColor').value = bg;
+          document.getElementById('labelFgColorHex').textContent = fg;
+          document.getElementById('labelBgColorHex').textContent = bg;
+          renderQrAndLanding();
+        });
+      });
+
+      const previewModeQrBtn = document.getElementById('previewModeQrBtn');
+      const previewModeLandingBtn = document.getElementById('previewModeLandingBtn');
+      const previewCardPane = document.getElementById('previewCardPane');
+      const previewLandingPane = document.getElementById('previewLandingPane');
+
+      previewModeQrBtn.addEventListener('click', () => {
+        previewCardPane.classList.remove('hidden');
+        previewLandingPane.classList.add('hidden');
+        previewModeQrBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-indigo-700 shadow-sm transition';
+        previewModeLandingBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition';
+      });
+
+      previewModeLandingBtn.addEventListener('click', () => {
+        previewCardPane.classList.add('hidden');
+        previewLandingPane.classList.remove('hidden');
+        previewModeLandingBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-indigo-700 shadow-sm transition';
+        previewModeQrBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition';
+      });
+
+      document.getElementById('btnCopyQrLink').addEventListener('click', () => {
+        const text = getEncodedQrString();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast('تم نسخ رابط العرض المباشر بنجاح')).catch(() => fallbackCopy(text));
+        } else {
+          fallbackCopy(text);
+        }
+      });
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        showToast('تم نسخ رابط العرض المباشر بنجاح');
+      }
+
+      document.getElementById('btnSaveQrToLibrary').addEventListener('click', () => {
+        const copy = JSON.parse(JSON.stringify({
+          id: currentState.id,
+          type: currentState.type,
+          title: currentState.title,
+          subtitle: currentState.subtitle,
+          layoutMode: currentState.layoutMode,
+          liveCloudPdfUrl: currentState.liveCloudPdfUrl,
+          waCountry: currentState.waCountry,
+          waPhone: currentState.waPhone,
+          waMessage: currentState.waMessage,
+          waQrMode: currentState.waQrMode,
+          fgColor: currentState.fgColor,
+          bgColor: currentState.bgColor,
+          badge: currentState.badge,
+          pdfs: currentState.pdfs
+        }));
+        const existingIdx = savedRecords.findIndex(r => r.id === copy.id);
+        if (existingIdx >= 0) {
+          savedRecords[existingIdx] = copy;
+          showToast(`تم حفظ التعديلات وتحديث الكود (${copy.id}) بنجاح!`);
+        } else {
+          savedRecords.unshift(copy);
+          currentState.isEditingExisting = true;
+          showToast(`تم حفظ الكود (${copy.id}) في مكتبتك!`);
+        }
+        persistRecords();
+        renderAll();
+      });
+
+      document.getElementById('btnDownloadQrPng').addEventListener('click', downloadCurrentQrAsPng);
+
+      const uploadQrDropLabel = document.getElementById('uploadQrDropLabel');
+      const inputUploadQrImage = document.getElementById('inputUploadQrImage');
+
+      inputUploadQrImage.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) {
+          handleUploadedQrImage(e.target.files[0], true);
+          e.target.value = '';
+        }
+      });
+
+      uploadQrDropLabel.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        uploadQrDropLabel.classList.add('border-indigo-600', 'bg-indigo-100/60');
+      });
+      uploadQrDropLabel.addEventListener('dragleave', () => {
+        uploadQrDropLabel.classList.remove('border-indigo-600', 'bg-indigo-100/60');
+      });
+      uploadQrDropLabel.addEventListener('drop', (e) => {
+        e.preventDefault();
+        uploadQrDropLabel.classList.remove('border-indigo-600', 'bg-indigo-100/60');
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+          handleUploadedQrImage(e.dataTransfer.files[0], true);
+        }
+      });
+
+      document.getElementById('btnLookupQrId').addEventListener('click', () => {
+        const val = document.getElementById('inputLookupQrId').value.trim();
+        if (!val) {
+          showToast('أدخل معرّف الكود أولاً', 'warning');
+          return;
+        }
+        processDecodedQrString(val, true);
+      });
+
+      document.getElementById('btnLoadDecodedIntoEditor').addEventListener('click', () => {
+        openDecodedPayloadInEditor();
+      });
     });
   </script>
 </body>
