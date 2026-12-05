@@ -475,9 +475,17 @@
         <label>كلمة المرور للدخول</label>
         <input type="password" id="loginPassInput" class="input" placeholder="أدخل كلمة المرور..." onkeydown="if(event.key==='Enter') checkLogin()" />
       </div>
-      <button class="btn btn-primary" style="width:100%;padding:12px;font-size:0.95rem;" onclick="checkLogin()">🔓 دخول للنظام</button>
-      <p style="font-size:0.74rem;color:var(--text-muted);margin-top:12px;">حساب الأدمن الافتراضي: <strong>admin</strong> / <strong>1234</strong></p>
+      <button id="loginSubmitBtn" class="btn btn-primary" style="width:100%;padding:12px;font-size:0.95rem;" onclick="checkLogin()">🔓 دخول للنظام</button>
+      <p id="loginCloudStatus" style="font-size:0.76rem;color:var(--royal);font-weight:800;margin-top:10px;display:none;"></p>
       <p id="loginErr" style="color:var(--danger);font-size:0.82rem;font-weight:800;margin-top:8px;display:none;">❌ كلمة المرور غير صحيحة</p>
+      <details style="margin-top:12px;text-align:right;background:var(--bg-soft);padding:8px 10px;border-radius:10px;border:1px solid var(--border);">
+        <summary style="font-size:0.74rem;font-weight:800;color:var(--text-secondary);cursor:pointer;">☁️ ربط السحابة على هذا الجهاز (لأول مرة)</summary>
+        <div style="margin-top:8px;display:flex;gap:6px;">
+          <input type="url" id="loginCloudUrlInput" class="input" dir="ltr" style="padding:6px 8px;font-size:0.76rem;" placeholder="https://script.google.com/macros/s/.../exec" />
+          <button type="button" class="btn btn-primary btn-sm" onclick="connectCloudFromLogin()">ربط</button>
+        </div>
+      </details>
+      <p style="font-size:0.72rem;color:var(--text-muted);margin-top:10px;">حساب الأدمن الافتراضي: <strong>admin</strong> / <strong>1234</strong></p>
     </div>
   </div>
 
@@ -1081,7 +1089,10 @@
           <h1 class="page-title">🛡️ إدارة المستخدمين والصلاحيات وسجل العمليات</h1>
           <p style="font-size:0.8rem;color:var(--text-muted);font-weight:700;">تحكم كامل في الأدوار الأربعة (Admin / Manager / Designer / Moderator) وتخصيص الصلاحيات لكل حساب</p>
         </div>
-        <button class="btn btn-primary" onclick="openUserModal()">➕ إضافة مستخدم جديد</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-emerald" onclick="copyTeamLoginLink()">🔗 نسخ رابط دخول الفريق (مربوط بالسحابة)</button>
+          <button class="btn btn-primary" onclick="openUserModal()">➕ إضافة مستخدم جديد</button>
+        </div>
       </div>
 
       <div class="card">
@@ -1133,6 +1144,7 @@
           <button class="btn btn-primary" onclick="saveCloudUrl()">💾 حفظ الرابط وتفعيل المزامنة</button>
           <button class="btn btn-emerald" onclick="syncPushToCloud(true)">☁️⬆️ رفع بياناتي للسحابة الآن</button>
           <button class="btn btn-amber" onclick="syncPullFromCloud(true)">☁️⬇️ سحب البيانات من السحابة</button>
+          <button class="btn btn-outline" onclick="copyTeamLoginLink()">🔗 نسخ رابط دخول الفريق</button>
         </div>
 
         <details style="background:var(--bg-soft);padding:12px;border-radius:12px;border:1px solid var(--border);">
@@ -1619,6 +1631,8 @@ function doPost(e) {
 
   <script>
     const STORAGE_KEY = 'cv_station_crm_db_v1';
+    // ضع رابط Google Apps Script هنا إذا أردت تثبيته تلقائياً على كل الأجهزة بدون الحاجة لرابط دعوة:
+    const DEFAULT_CLOUD_URL = 'https://script.google.com/macros/s/AKfycbxkQbY52s1a7rcnrJ-xfhz_5SuSey81Lvkt5ParLx1o53RXGFPMTAYknf_JFfxBEJaH/exec';
     const AUTH_KEY = 'cv_station_crm_auth';
     const DEFAULT_CAMP_ID = 'camp-default';
 
@@ -1726,7 +1740,12 @@ function doPost(e) {
       normalizeDB();
       document.documentElement.setAttribute('data-theme', db.settings.theme || 'light');
       document.getElementById('themeBtn').textContent = db.settings.theme === 'dark' ? '☀️' : '🌙';
+      if (!db.settings.cloudUrl && DEFAULT_CLOUD_URL) {
+        db.settings.cloudUrl = DEFAULT_CLOUD_URL.trim();
+      }
       document.getElementById('cloudUrlInput').value = db.settings.cloudUrl || '';
+      const loginCloudInp = document.getElementById('loginCloudUrlInput');
+      if (loginCloudInp) loginCloudInp.value = db.settings.cloudUrl || '';
       document.getElementById('currencyInput').value = db.settings.currency || 'ج.م';
       updateCloudStatusUI();
     }
@@ -2903,7 +2922,7 @@ function doPost(e) {
         if (notify) showToast('⏳ جاري سحب آخر البيانات من السحابة...');
         const res = await fetch(db.settings.cloudUrl);
         const remote = await res.json();
-        if (remote && (remote.orders || remote.ads)) {
+        if (remote && (remote.orders || remote.ads || remote.users || remote.designers)) {
           const keepUrl = db.settings.cloudUrl;
           const keepTheme = db.settings.theme;
           db = Object.assign(db, remote);
@@ -3065,29 +3084,81 @@ function doPost(e) {
       return Array.isArray(activeUser.perms) && activeUser.perms.includes(perm);
     }
 
-    // Override checkLogin for multi-user RBAC
-    checkLogin = function() {
+    function setLoginCloudStatus(msg, isOk = true) {
+      const el = document.getElementById('loginCloudStatus');
+      if (!el) return;
+      if (!msg) { el.style.display = 'none'; return; }
+      el.textContent = msg;
+      el.style.color = isOk ? 'var(--emerald)' : 'var(--amber)';
+      el.style.display = 'block';
+    }
+
+    async function connectCloudFromLogin() {
+      const inp = document.getElementById('loginCloudUrlInput');
+      const url = (inp ? inp.value : '').trim();
+      if (!url || !url.startsWith('http')) {
+        setLoginCloudStatus('⚠️ أدخل رابط Google Apps Script صحيح', false);
+        return;
+      }
+      db.settings.cloudUrl = url;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+      document.getElementById('cloudUrlInput').value = url;
+      updateCloudStatusUI();
+      setLoginCloudStatus('⏳ جاري سحب الحسابات من السحابة...', true);
+      await syncPullFromCloud(false);
+      setLoginCloudStatus(`✅ تم ربط السحابة ومزامنة (${db.users.length}) حساب — يمكنك الدخول الآن`, true);
+    }
+
+    function copyTeamLoginLink(username = '') {
+      if (!db.settings.cloudUrl) {
+        showToast('⚠️ اربط Google Sheets أولاً من الإعدادات ثم انسخ رابط الفريق');
+        switchView('settings');
+        return;
+      }
+      let url = window.location.origin + window.location.pathname + '?c=' + encodeURIComponent(btoa(db.settings.cloudUrl));
+      if (username) url += '&u=' + encodeURIComponent(username);
+      navigator.clipboard.writeText(url);
+      showToast(username ? `📋 تم نسخ رابط الدخول المباشر للمستخدم (${username})!` : '📋 تم نسخ رابط دخول الفريق المربوط بالسحابة!');
+    }
+
+    // Override checkLogin for multi-user RBAC (Cloud-First Sync before Validation)
+    checkLogin = async function() {
       const uVal = (document.getElementById('loginUserInput').value || 'admin').trim().toLowerCase();
       const pVal = document.getElementById('loginPassInput').value.trim();
+      const btn = document.getElementById('loginSubmitBtn');
+      const errEl = document.getElementById('loginErr');
+      errEl.style.display = 'none';
+
+      // Always pull latest users from cloud before checking credentials so new/updated accounts work on any device
+      if (db.settings.cloudUrl) {
+        if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري التحقق من السحابة...'; }
+        setLoginCloudStatus('☁️ جاري التحقق من الحساب عبر السحابة...', true);
+        try {
+          await syncPullFromCloud(false);
+        } catch (e) {}
+        if (btn) { btn.disabled = false; btn.textContent = '🔓 دخول للنظام'; }
+      }
+
       const found = db.users.find(u => u.username.toLowerCase() === uVal && String(u.password) === pVal);
       if (found) {
         if (found.active === false) {
-          document.getElementById('loginErr').textContent = '❌ هذا الحساب موقوف من الإدارة';
-          document.getElementById('loginErr').style.display = 'block';
+          errEl.textContent = '❌ هذا الحساب موقوف من الإدارة';
+          errEl.style.display = 'block';
           return;
         }
         activeUser = found;
         sessionStorage.setItem(AUTH_KEY, '1');
         sessionStorage.setItem(ACTIVE_USER_KEY, found.id);
         document.getElementById('loginScreen').style.display = 'none';
-        document.getElementById('loginErr').style.display = 'none';
+        errEl.style.display = 'none';
         applyUserPermissionsUI();
         logAudit('تسجيل دخول', `دخول المستخدم (${found.username})`);
         saveDB(false);
-        if (db.settings.cloudUrl) syncPullFromCloud(false);
       } else {
-        document.getElementById('loginErr').textContent = '❌ اسم المستخدم أو كلمة المرور غير صحيحة';
-        document.getElementById('loginErr').style.display = 'block';
+        errEl.textContent = db.settings.cloudUrl
+          ? '❌ اسم المستخدم أو كلمة المرور غير صحيحة'
+          : '❌ خطأ في البيانات — إذا كنت تدخل من جهاز جديد، افتح رابط دعوة الفريق المربوط بالسحابة أولاً';
+        errEl.style.display = 'block';
       }
     };
 
@@ -3252,8 +3323,9 @@ function doPost(e) {
             <td><span class="badge ${u.active === false ? 'st-cancelled' : 'st-done'}">${u.active === false ? 'موقوف' : 'مفعّل'}</span></td>
             <td style="font-size:0.75rem;">${(u.perms || []).length} صلاحيات</td>
             <td style="white-space:nowrap;">
-              <button class="btn btn-outline btn-sm" onclick="openUserModal('${u.id}')">✏️</button>
-              ${u.id !== 'usr-admin' ? `<button class="btn btn-danger btn-sm" onclick="deleteSystemUser('${u.id}')">🗑️</button>` : ''}
+              <button class="btn btn-emerald btn-sm" onclick="copyTeamLoginLink('${escapeHtml(u.username)}')" title="نسخ رابط الدخول لهذا المستخدم">🔗</button>
+              <button class="btn btn-outline btn-sm" onclick="openUserModal('${u.id}')" title="تعديل">✏️</button>
+              ${u.id !== 'usr-admin' ? `<button class="btn btn-danger btn-sm" onclick="deleteSystemUser('${u.id}')" title="حذف">🗑️</button>` : ''}
             </td>
           </tr>
         `;
@@ -3810,12 +3882,31 @@ function doPost(e) {
       `;
     }
 
-    /* ==================== ISOLATED URL MODE INIT ==================== */
+    /* ==================== ISOLATED URL MODE & CLOUD-FIRST LOGIN INIT ==================== */
     window.addEventListener('DOMContentLoaded', async () => {
       const params = new URLSearchParams(window.location.search);
       const mode = params.get('mode');
       const encCloud = params.get('c');
-      if (encCloud) { try { db.settings.cloudUrl = atob(encCloud); } catch (e) {} }
+      const preUser = params.get('u');
+
+      if (encCloud) {
+        try {
+          const decoded = atob(encCloud).trim();
+          if (decoded.startsWith('http')) {
+            db.settings.cloudUrl = decoded;
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+            document.getElementById('cloudUrlInput').value = decoded;
+            const lci = document.getElementById('loginCloudUrlInput');
+            if (lci) lci.value = decoded;
+            updateCloudStatusUI();
+          }
+        } catch (e) {}
+      }
+
+      if (preUser) {
+        const uInp = document.getElementById('loginUserInput');
+        if (uInp) uInp.value = preUser;
+      }
 
       document.getElementById('rcDate').value = todayISO();
       regenerateReceiptNo();
@@ -3839,9 +3930,14 @@ function doPost(e) {
         if (did) renderDesignerPortalView(did);
       } else {
         const savedUid = sessionStorage.getItem(ACTIVE_USER_KEY);
-        if (savedUid) {
+        if (savedUid && sessionStorage.getItem(AUTH_KEY) === '1') {
           activeUser = db.users.find(u => u.id === savedUid) || db.users[0];
           applyUserPermissionsUI();
+        } else if (db.settings.cloudUrl) {
+          // Pre-sync cloud accounts immediately on login screen so any team member can log in right away
+          setLoginCloudStatus('☁️ جاري مزامنة الحسابات من السحابة...', true);
+          await syncPullFromCloud(false);
+          setLoginCloudStatus('✅ السحابة متصلة — أدخل بياناتك للدخول', true);
         }
       }
     });
