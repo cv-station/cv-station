@@ -1280,7 +1280,22 @@
             </div>
             <div class="field" style="grid-column: 1 / -1;">
               <label>الباقة / تفاصيل الخدمة *</label>
-              <input type="text" id="rcService" list="servicesList" class="input" value="باقة الاحتراف 👑 (CV عربي وإنجليزي ATS + تطوير LinkedIn)" oninput="drawReceipt()" />
+              <select id="rcServiceSelect" class="input" onchange="onRcServiceSelectChange()">
+                <option value="باقة فرصة">باقة فرصة</option>
+                <option value="باقة التأهيل">باقة التأهيل</option>
+                <option value="باقة التوظيف">باقة التوظيف</option>
+                <option value="CV ATS English">CV ATS English</option>
+                <option value="CV ATS Arabic">CV ATS Arabic</option>
+                <option value="LinkedIn">LinkedIn</option>
+                <option value="Job Hunts">Job Hunts</option>
+                <option value="2 CV">2 CV</option>
+                <option value="CV + LinkedIn">CV + LinkedIn</option>
+                <option value="CV + QR">CV + QR</option>
+                <option value="CV + Cover">CV + Cover</option>
+                <option value="2 CV + LinkedIn">2 CV + LinkedIn</option>
+                <option value="__custom__">✏️ خدمة أخرى (كتابة مخصصة...)</option>
+              </select>
+              <input type="text" id="rcService" list="servicesList" class="input" value="باقة فرصة" placeholder="اكتب اسم الخدمة أو الباقة..." style="display:none;margin-top:8px;" oninput="drawReceipt()" />
             </div>
             <div class="field">
               <label>السعر الأساسي</label>
@@ -1296,7 +1311,15 @@
             </div>
             <div class="field">
               <label>موعد التسليم المتوقع</label>
-              <input type="text" id="rcDeadline" class="input" value="خلال 24 ساعة من استلام البيانات" oninput="drawReceipt()" />
+              <select id="rcDeadlineSelect" class="input" onchange="onRcDeadlineSelectChange()">
+                <option value="التسليم خلال ساعتين">التسليم خلال ساعتين</option>
+                <option value="التسليم خلال 4 ساعات">التسليم خلال 4 ساعات</option>
+                <option value="التسليم خلال 6 ساعات">التسليم خلال 6 ساعات</option>
+                <option value="التسليم خلال 12 ساعة">التسليم خلال 12 ساعة</option>
+                <option value="التسليم خلال 24 ساعة" selected>التسليم خلال 24 ساعة</option>
+                <option value="__custom__">✏️ موعد آخر (كتابة مخصصة...)</option>
+              </select>
+              <input type="text" id="rcDeadline" list="deadlinesList" class="input" value="التسليم خلال 24 ساعة" placeholder="اكتب موعد التسليم..." style="display:none;margin-top:8px;" oninput="drawReceipt()" />
             </div>
             <div class="field" style="grid-column: 1 / -1;">
               <label>الضمان / ملاحظة أسفل الإيصال</label>
@@ -1597,22 +1620,30 @@ function doPost(e) {
           <label>الباقة / الخدمة *</label>
           <input type="text" id="ordService" list="servicesList" class="input" placeholder="اختر أو اكتب الخدمة" />
           <datalist id="servicesList">
-            <option value="باقة الانطلاق 🚀"></option>
-            <option value="باقة التميز 💎"></option>
-            <option value="باقة الاحتراف 👑"></option>
-            <option value="سيرة ذاتية عربي + إنجليزي ATS"></option>
-            <option value="سيرة ذاتية ATS إنجليزي"></option>
-            <option value="سيرة ذاتية ATS عربي"></option>
-            <option value="سيرة ذاتية أوروبية EUROPASS CV"></option>
-            <option value="تطوير حساب LinkedIn"></option>
-            <option value="تفعيل LinkedIn Premium 👑"></option>
-            <option value="إنشاء بورتفوليو احترافي"></option>
-            <option value="خطاب تغطية Cover Letter + QR"></option>
+            <option value="باقة فرصة"></option>
+            <option value="باقة التأهيل"></option>
+            <option value="باقة التوظيف"></option>
+            <option value="CV ATS English"></option>
+            <option value="CV ATS Arabic"></option>
+            <option value="LinkedIn"></option>
+            <option value="Job Hunts"></option>
+            <option value="2 CV"></option>
+            <option value="CV + LinkedIn"></option>
+            <option value="CV + QR"></option>
+            <option value="CV + Cover"></option>
+            <option value="2 CV + LinkedIn"></option>
           </datalist>
         </div>
         <div class="field">
           <label>موعد التسليم المتوقع</label>
-          <input type="text" id="ordDeadline" class="input" placeholder="مثال: خلال ساعتين" />
+          <input type="text" id="ordDeadline" list="deadlinesList" class="input" placeholder="مثال: التسليم خلال ساعتين" />
+          <datalist id="deadlinesList">
+            <option value="التسليم خلال ساعتين"></option>
+            <option value="التسليم خلال 4 ساعات"></option>
+            <option value="التسليم خلال 6 ساعات"></option>
+            <option value="التسليم خلال 12 ساعة"></option>
+            <option value="التسليم خلال 24 ساعة"></option>
+          </datalist>
         </div>
         <div class="field">
           <label>إجمالي السعر</label>
@@ -3818,16 +3849,90 @@ function doPost(e) {
       if (prev) sel.value = prev;
     }
 
+
+    function onRcServiceSelectChange() {
+      const sel = document.getElementById('rcServiceSelect');
+      const inp = document.getElementById('rcService');
+      if (!sel || !inp) return;
+      if (sel.value === '__custom__') {
+        inp.style.display = 'block';
+        inp.value = '';
+        inp.focus();
+      } else {
+        inp.style.display = 'none';
+        inp.value = sel.value;
+      }
+      drawReceipt();
+    }
+
+    function setRcServiceValue(val) {
+      const sel = document.getElementById('rcServiceSelect');
+      const inp = document.getElementById('rcService');
+      if (!sel || !inp) return;
+      const clean = (val || '').trim();
+      const opts = Array.from(sel.options).map(o => o.value);
+      if (clean && opts.includes(clean)) {
+        sel.value = clean;
+        inp.value = clean;
+        inp.style.display = 'none';
+      } else if (!clean) {
+        sel.selectedIndex = 0;
+        inp.value = sel.value;
+        inp.style.display = 'none';
+      } else {
+        sel.value = '__custom__';
+        inp.value = clean;
+        inp.style.display = 'block';
+      }
+    }
+
+
+    function onRcDeadlineSelectChange() {
+      const sel = document.getElementById('rcDeadlineSelect');
+      const inp = document.getElementById('rcDeadline');
+      if (!sel || !inp) return;
+      if (sel.value === '__custom__') {
+        inp.style.display = 'block';
+        inp.value = '';
+        inp.focus();
+      } else {
+        inp.style.display = 'none';
+        inp.value = sel.value;
+      }
+      drawReceipt();
+    }
+
+    function setRcDeadlineValue(val) {
+      const sel = document.getElementById('rcDeadlineSelect');
+      const inp = document.getElementById('rcDeadline');
+      if (!sel || !inp) return;
+      const clean = (val || '').trim();
+      const opts = Array.from(sel.options).map(o => o.value);
+      if (clean && opts.includes(clean)) {
+        sel.value = clean;
+        inp.value = clean;
+        inp.style.display = 'none';
+      } else if (!clean) {
+        sel.value = 'التسليم خلال 24 ساعة';
+        inp.value = sel.value;
+        inp.style.display = 'none';
+      } else {
+        sel.value = '__custom__';
+        inp.value = clean;
+        inp.style.display = 'block';
+      }
+    }
+
     function loadOrderIntoReceipt(orderId) {
       const o = db.orders.find(x => x.id === orderId);
       if (!o) return;
       document.getElementById('rcClient').value = o.client || '';
       document.getElementById('rcPhone').value = o.phone || '';
-      document.getElementById('rcService').value = o.service || '';
+      setRcServiceValue(o.service || '');
       document.getElementById('rcTotal').value = o.price || 0;
       document.getElementById('rcDiscount').value = 0;
       document.getElementById('rcPaid').value = o.paid || 0;
-      document.getElementById('rcDeadline').value = o.deadline || 'خلال 24 ساعة';
+      setRcDeadlineValue(o.deadline || 'التسليم خلال 24 ساعة');
       document.getElementById('rcDate').value = todayISO();
       regenerateReceiptNo();
     }
@@ -4117,7 +4222,7 @@ function doPost(e) {
       document.getElementById('rcDate').value = r.date;
       document.getElementById('rcClient').value = r.client;
       document.getElementById('rcPhone').value = r.phone || '';
-      document.getElementById('rcService').value = r.service;
+      setRcServiceValue(r.service || '');
       document.getElementById('rcTotal').value = r.total;
       document.getElementById('rcDiscount').value = 0;
       document.getElementById('rcPaid').value = r.paid;
