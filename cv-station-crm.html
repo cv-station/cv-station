@@ -1296,7 +1296,15 @@
             </div>
             <div class="field">
               <label>موعد التسليم المتوقع</label>
-              <input type="text" id="rcDeadline" class="input" value="خلال 24 ساعة من استلام البيانات" oninput="drawReceipt()" />
+              <select id="rcDeadlineSelect" class="input" onchange="onRcDeadlineSelectChange()">
+                <option value="التسليم خلال ساعتين">التسليم خلال ساعتين</option>
+                <option value="التسليم خلال 4 ساعات">التسليم خلال 4 ساعات</option>
+                <option value="التسليم خلال 6 ساعات">التسليم خلال 6 ساعات</option>
+                <option value="التسليم خلال 12 ساعة">التسليم خلال 12 ساعة</option>
+                <option value="التسليم خلال 24 ساعة" selected>التسليم خلال 24 ساعة</option>
+                <option value="__custom__">✏️ موعد آخر (كتابة مخصصة...)</option>
+              </select>
+              <input type="text" id="rcDeadline" class="input" value="التسليم خلال 24 ساعة" placeholder="اكتب موعد التسليم..." style="display:none;margin-top:8px;" oninput="drawReceipt()" />
             </div>
             <div class="field" style="grid-column: 1 / -1;">
               <label>الضمان / ملاحظة أسفل الإيصال</label>
@@ -1595,7 +1603,15 @@ function doPost(e) {
         </div>
         <div class="field">
           <label>موعد التسليم المتوقع</label>
-          <input type="text" id="ordDeadline" class="input" placeholder="مثال: خلال ساعتين" />
+          <select id="ordDeadlineSelect" class="input" onchange="onOrdDeadlineSelectChange()">
+            <option value="التسليم خلال ساعتين" selected>التسليم خلال ساعتين</option>
+            <option value="التسليم خلال 4 ساعات">التسليم خلال 4 ساعات</option>
+            <option value="التسليم خلال 6 ساعات">التسليم خلال 6 ساعات</option>
+            <option value="التسليم خلال 12 ساعة">التسليم خلال 12 ساعة</option>
+            <option value="التسليم خلال 24 ساعة">التسليم خلال 24 ساعة</option>
+            <option value="__custom__">✏️ موعد آخر (كتابة مخصصة...)</option>
+          </select>
+          <input type="text" id="ordDeadline" class="input" placeholder="اكتب موعد التسليم..." style="display:none;margin-top:6px;" />
         </div>
         <div class="field">
           <label>إجمالي السعر</label>
@@ -2452,7 +2468,7 @@ function doPost(e) {
         document.getElementById('ordDesignerCost').value = o.designerCost || 0;
         document.getElementById('ordModerator').value = o.moderatorId || 'mod-none';
         document.getElementById('ordStatus').value = o.status || 'new';
-        document.getElementById('ordDeadline').value = o.deadline || '';
+        setOrdDeadlineValue(o.deadline || '');
         document.getElementById('ordNotes').value = o.notes || '';
       } else {
         document.getElementById('orderModalTitle').textContent = '➕ إضافة أوردر / تاسك جديد';
@@ -2467,7 +2483,7 @@ function doPost(e) {
         document.getElementById('ordDesignerCost').value = '';
         document.getElementById('ordModerator').value = 'mod-none';
         document.getElementById('ordStatus').value = 'new';
-        document.getElementById('ordDeadline').value = 'خلال ساعتين';
+        setOrdDeadlineValue('التسليم خلال ساعتين');
         document.getElementById('ordNotes').value = '';
       }
       openModal('orderModal');
@@ -3801,6 +3817,78 @@ function doPost(e) {
       if (prev) sel.value = prev;
     }
 
+
+    function onRcDeadlineSelectChange() {
+      const sel = document.getElementById('rcDeadlineSelect');
+      const inp = document.getElementById('rcDeadline');
+      if (!sel || !inp) return;
+      if (sel.value === '__custom__') {
+        inp.style.display = 'block';
+        inp.value = '';
+        inp.focus();
+      } else {
+        inp.style.display = 'none';
+        inp.value = sel.value;
+      }
+      drawReceipt();
+    }
+
+    function setRcDeadlineValue(val) {
+      const sel = document.getElementById('rcDeadlineSelect');
+      const inp = document.getElementById('rcDeadline');
+      if (!sel || !inp) return;
+      const clean = (val || '').trim();
+      const opts = Array.from(sel.options).map(o => o.value).filter(v => v !== '__custom__');
+      if (clean && opts.includes(clean)) {
+        sel.value = clean;
+        inp.value = clean;
+        inp.style.display = 'none';
+      } else if (!clean) {
+        sel.value = 'التسليم خلال 24 ساعة';
+        inp.value = sel.value;
+        inp.style.display = 'none';
+      } else {
+        sel.value = '__custom__';
+        inp.value = clean;
+        inp.style.display = 'block';
+      }
+    }
+
+    function onOrdDeadlineSelectChange() {
+      const sel = document.getElementById('ordDeadlineSelect');
+      const inp = document.getElementById('ordDeadline');
+      if (!sel || !inp) return;
+      if (sel.value === '__custom__') {
+        inp.style.display = 'block';
+        inp.value = '';
+        inp.focus();
+      } else {
+        inp.style.display = 'none';
+        inp.value = sel.value;
+      }
+    }
+
+    function setOrdDeadlineValue(val) {
+      const sel = document.getElementById('ordDeadlineSelect');
+      const inp = document.getElementById('ordDeadline');
+      if (!sel || !inp) return;
+      const clean = (val || '').trim();
+      const opts = Array.from(sel.options).map(o => o.value).filter(v => v !== '__custom__');
+      if (clean && opts.includes(clean)) {
+        sel.value = clean;
+        inp.value = clean;
+        inp.style.display = 'none';
+      } else if (!clean) {
+        sel.value = 'التسليم خلال ساعتين';
+        inp.value = sel.value;
+        inp.style.display = 'none';
+      } else {
+        sel.value = '__custom__';
+        inp.value = clean;
+        inp.style.display = 'block';
+      }
+    }
+
     function loadOrderIntoReceipt(orderId) {
       const o = db.orders.find(x => x.id === orderId);
       if (!o) return;
@@ -3810,7 +3898,7 @@ function doPost(e) {
       document.getElementById('rcTotal').value = o.price || 0;
       document.getElementById('rcDiscount').value = 0;
       document.getElementById('rcPaid').value = o.paid || 0;
-      document.getElementById('rcDeadline').value = o.deadline || 'خلال 24 ساعة';
+      setRcDeadlineValue(o.deadline || 'التسليم خلال 24 ساعة');
       document.getElementById('rcDate').value = todayISO();
       regenerateReceiptNo();
     }
@@ -3952,20 +4040,17 @@ function doPost(e) {
       roundRect(ctx, 84, tblY, tblW, 58, 14); ctx.fillStyle = pal.tblHead; ctx.fill();
       ctx.textAlign = 'right'; ctx.fillStyle = pal.tblHeadText; ctx.font = '900 22px Cairo, sans-serif';
       ctx.fillText('الخدمة / الباقة المتفق عليها', W - 112, tblY + 37);
-      ctx.textAlign = 'left'; ctx.fillText('القيمة', 112, tblY + 37);
 
       ctx.font = '800 25px Cairo, sans-serif';
-      const srvLines = wrapReceiptText(ctx, service, tblW - 240, 3);
+      const srvLines = wrapReceiptText(ctx, service, tblW - 56, 3);
       const rowH = Math.max(96, srvLines.length * 38 + 42);
       roundRect(ctx, 84, tblY + 66, tblW, rowH, 16); ctx.fillStyle = pal.softBox; ctx.fill();
       ctx.strokeStyle = pal.softBorder; ctx.lineWidth = 2; ctx.stroke();
       ctx.textAlign = 'right'; ctx.fillStyle = pal.text; ctx.font = '800 25px Cairo, sans-serif';
       srvLines.forEach((ln, i) => ctx.fillText(ln, W - 112, tblY + 112 + i * 38));
-      ctx.textAlign = 'left'; ctx.font = '900 28px Inter, Cairo, sans-serif';
-      ctx.fillText(fmtMoney(baseTotal), 112, tblY + 66 + rowH / 2 + 10);
 
       const finY = tblY + 66 + rowH + 26;
-      const finH = discount > 0 ? 355 : 295;
+      const finH = discount > 0 ? 295 : 168;
       roundRect(ctx, 84, finY, tblW, finH, 22); ctx.fillStyle = pal.finBox; ctx.fill();
       ctx.strokeStyle = pal.finBorder; ctx.lineWidth = 2.5; ctx.stroke();
 
@@ -3986,8 +4071,7 @@ function doPost(e) {
       if (discount > 0) {
         finItems.push(['الخصم المطبق', '- ' + fmtMoney(discount), '#f59e0b', 26]);
         finItems.push(['صافي الإجمالي بعد الخصم', fmtMoney(netTotal), pal.text, 28]);
-      } else finItems.push(['إجمالي قيمة الخدمة', fmtMoney(netTotal), pal.text, 28]);
-      finItems.push(['المبلغ المدفوع الآن', fmtMoney(paid), '#10b981', 34]);
+      }
       finItems.push(['المبلغ المتبقي عند التسليم', fmtMoney(rem), rem > 0 ? '#ef4444' : '#10b981', 34]);
 
       let fy = finY + 124;
@@ -4012,7 +4096,7 @@ function doPost(e) {
         ctx.font = '800 22px Cairo, sans-serif'; ctx.fillText('🛡️ ' + note, W / 2, botY + 44);
       }
 
-      const stampY = Math.min(H - 185, botY + 150);
+      const stampY = Math.min(H - 235, Math.max(botY + 145, Math.round(((botY + (note ? 72 : 0)) + (H - 134)) / 2)));
       drawOfficialStamp(ctx, 215, stampY, isFull, pal.dark);
 
       ctx.direction = 'rtl'; ctx.textAlign = 'right';
