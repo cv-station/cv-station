@@ -704,6 +704,32 @@
     .notif-bell .i{ width:1.2rem; height:1.2rem; } .notif-bell{ display:inline-grid; place-items:center; }
     @media (max-width:560px){ .brand > div:not(.brand-icon){ display:none; } }
 
+
+    /* ===== SLA COUNTDOWN TIMER & SMART CATALOG ===== */
+    .sla-bar {
+      border-radius: 11px; padding: 7px 10px; border: 1.5px solid var(--border);
+      font-size: 0.78rem; font-weight: 800; transition: background 0.3s, border-color 0.3s;
+    }
+    .sla-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 5px; flex-wrap: wrap; }
+    .sla-text { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
+    .sla-due-time { font-size: 0.72rem; opacity: 0.85; white-space: nowrap; }
+    .sla-track { height: 6px; background: rgba(128,128,128,0.18); border-radius: 999px; overflow: hidden; }
+    .sla-fill { height: 100%; border-radius: 999px; transition: width 0.6s linear; }
+    .sla-ok { background: rgba(16, 185, 129, 0.1); border-color: rgba(16, 185, 129, 0.38); color: #047857; }
+    .sla-ok .sla-fill { background: #10b981; }
+    .sla-warn { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.48); color: #b45309; }
+    .sla-warn .sla-fill { background: #f59e0b; }
+    .sla-overdue { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.55); color: #dc2626; animation: slaPulse 1.8s ease-in-out infinite; }
+    .sla-overdue .sla-fill { background: #ef4444; }
+    html[data-theme="dark"] .sla-ok { color: #34d399; }
+    html[data-theme="dark"] .sla-warn { color: #fbbf24; }
+    html[data-theme="dark"] .sla-overdue { color: #f87171; }
+    @keyframes slaPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.32); }
+      50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+    }
+    .cat-hint { font-size: 0.75rem; color: var(--emerald); font-weight: 800; margin-top: 4px; display: none; }
+
 </style>
 </head>
 <body>
@@ -1280,7 +1306,7 @@
             </div>
             <div class="field" style="grid-column: 1 / -1;">
               <label>الباقة / تفاصيل الخدمة *</label>
-              <input type="text" id="rcService" list="servicesList" class="input" value="باقة الاحتراف 👑 (CV عربي وإنجليزي ATS + تطوير LinkedIn)" oninput="drawReceipt()" />
+              <input type="text" id="rcService" list="servicesList" class="input" value="باقة الاحتراف 👑 (CV عربي وإنجليزي ATS + تطوير LinkedIn)" oninput="drawReceipt()" onchange="onRcServiceAutoPrice()" />
             </div>
             <div class="field">
               <label>السعر الأساسي</label>
@@ -1296,15 +1322,7 @@
             </div>
             <div class="field">
               <label>موعد التسليم المتوقع</label>
-              <select id="rcDeadlineSelect" class="input" onchange="onRcDeadlineSelectChange()">
-                <option value="التسليم خلال ساعتين">التسليم خلال ساعتين</option>
-                <option value="التسليم خلال 4 ساعات">التسليم خلال 4 ساعات</option>
-                <option value="التسليم خلال 6 ساعات">التسليم خلال 6 ساعات</option>
-                <option value="التسليم خلال 12 ساعة">التسليم خلال 12 ساعة</option>
-                <option value="التسليم خلال 24 ساعة" selected>التسليم خلال 24 ساعة</option>
-                <option value="__custom__">✏️ موعد آخر (كتابة مخصصة...)</option>
-              </select>
-              <input type="text" id="rcDeadline" class="input" value="التسليم خلال 24 ساعة" placeholder="اكتب موعد التسليم..." style="display:none;margin-top:8px;" oninput="drawReceipt()" />
+              <input type="text" id="rcDeadline" class="input" value="خلال 24 ساعة من استلام البيانات" oninput="drawReceipt()" />
             </div>
             <div class="field" style="grid-column: 1 / -1;">
               <label>الضمان / ملاحظة أسفل الإيصال</label>
@@ -1443,6 +1461,63 @@
         <h1 class="page-title">⚙️ الإعدادات والنسخ الاحتياطي والمزامنة السحابية</h1>
       </div>
 
+      <!-- Smart Services & Pricing Catalog -->
+      <div class="card" style="border-color:var(--emerald);">
+        <div class="card-title">
+          <span>📦 كتالوج الباقات والأسعار الذكي (تعبئة تلقائية عند تسجيل الأوردر)</span>
+          <span class="badge st-done" id="catalogCountBadge">0 باقة</span>
+        </div>
+        <p style="font-size:0.82rem;color:var(--text-secondary);margin-bottom:12px;">
+          حدّد هنا كل باقة أو خدمة وسعرها ونسبة المصمم الافتراضية ومدة التسليم — أول ما تختار الباقة في «أوردر جديد»، السعر ونسبة المصمم ومدة العداد التنازلي بينزلوا أوتوماتيك.
+        </p>
+        <input type="hidden" id="catEditId" />
+        <div class="form-grid" style="background:var(--bg-soft);padding:12px;border-radius:14px;border:1px solid var(--border);margin-bottom:14px;align-items:end;">
+          <div class="field">
+            <label>اسم الباقة / الخدمة *</label>
+            <input type="text" id="catName" class="input" placeholder="مثال: باقة الاحتراف 👑" />
+          </div>
+          <div class="field">
+            <label>السعر الافتراضي *</label>
+            <input type="number" id="catPrice" class="input" min="0" placeholder="500" />
+          </div>
+          <div class="field">
+            <label>نسبة المصمم الافتراضية *</label>
+            <input type="number" id="catDesignerCost" class="input" min="0" placeholder="150" />
+          </div>
+          <div class="field">
+            <label>مدة التسليم الافتراضية (SLA)</label>
+            <select id="catSlaHours" class="input">
+              <option value="2">خلال ساعتين (2 س)</option>
+              <option value="4">خلال 4 ساعات</option>
+              <option value="6">خلال 6 ساعات</option>
+              <option value="12">خلال 12 ساعة</option>
+              <option value="24" selected>خلال 24 ساعة</option>
+              <option value="48">خلال 48 ساعة</option>
+              <option value="0">غير محدد</option>
+            </select>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" id="catSaveBtn" class="btn btn-primary" style="flex:1;" onclick="saveCatalogItem()">➕ إضافة للكتالوج</button>
+            <button type="button" id="catCancelBtn" class="btn btn-outline" style="display:none;" onclick="cancelCatalogEdit()">إلغاء</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>الباقة / الخدمة</th>
+                <th>السعر الافتراضي</th>
+                <th>نسبة المصمم</th>
+                <th>صافي بعد المصمم</th>
+                <th>مدة التسليم</th>
+                <th>إجراء</th>
+              </tr>
+            </thead>
+            <tbody id="catalogTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
       <!-- Cloud Sync Google Sheets -->
       <div class="card" style="border-color:var(--royal);">
         <div class="card-title">
@@ -1480,7 +1555,7 @@ function doGet(e) {
   if (mode === 'designer' && e.parameter.id) {
     var did = e.parameter.id;
     var dOrders = (db.orders || []).filter(function(o){ return o.designerId === did && o.status !== 'cancelled'; }).map(function(o){
-      return { id: o.id, client: o.client, service: o.service, status: o.status, date: o.date, deadline: o.deadline, designerCost: o.designerCost, notes: o.notes, designerIssue: o.designerIssue };
+      return { id: o.id, client: o.client, service: o.service, status: o.status, date: o.date, deadline: o.deadline, createdAt: o.createdAt, slaHours: o.slaHours, dueAt: o.dueAt, designerCost: o.designerCost, notes: o.notes, designerIssue: o.designerIssue };
     });
     var dPay = (db.payouts || []).filter(function(p){ return p.designerId === did; });
     var des = (db.designers || []).filter(function(d){ return d.id === did; });
@@ -1585,33 +1660,31 @@ function doPost(e) {
           <input type="tel" id="ordPhone" class="input" dir="ltr" placeholder="010xxxxxxxx" />
         </div>
         <div class="field">
-          <label>الباقة / الخدمة *</label>
-          <input type="text" id="ordService" list="servicesList" class="input" placeholder="اختر أو اكتب الخدمة" />
-          <datalist id="servicesList">
-            <option value="باقة الانطلاق 🚀"></option>
-            <option value="باقة التميز 💎"></option>
-            <option value="باقة الاحتراف 👑"></option>
-            <option value="سيرة ذاتية عربي + إنجليزي ATS"></option>
-            <option value="سيرة ذاتية ATS إنجليزي"></option>
-            <option value="سيرة ذاتية ATS عربي"></option>
-            <option value="سيرة ذاتية أوروبية EUROPASS CV"></option>
-            <option value="تطوير حساب LinkedIn"></option>
-            <option value="تفعيل LinkedIn Premium 👑"></option>
-            <option value="إنشاء بورتفوليو احترافي"></option>
-            <option value="خطاب تغطية Cover Letter + QR"></option>
-          </datalist>
+          <label>الباقة / الخدمة * (تعبئة تلقائية من الكتالوج)</label>
+          <select id="ordServiceSelect" class="input" onchange="onOrdServiceSelectChange()"></select>
+          <input type="text" id="ordService" list="servicesList" class="input" placeholder="اكتب اسم الخدمة المخصصة..." style="display:none;margin-top:6px;" />
+          <div id="ordCatalogHint" class="cat-hint"></div>
+          <datalist id="servicesList"></datalist>
         </div>
         <div class="field">
-          <label>موعد التسليم المتوقع</label>
+          <label>موعد التسليم المتوقع (العداد التنازلي SLA)</label>
           <select id="ordDeadlineSelect" class="input" onchange="onOrdDeadlineSelectChange()">
-            <option value="التسليم خلال ساعتين" selected>التسليم خلال ساعتين</option>
-            <option value="التسليم خلال 4 ساعات">التسليم خلال 4 ساعات</option>
-            <option value="التسليم خلال 6 ساعات">التسليم خلال 6 ساعات</option>
-            <option value="التسليم خلال 12 ساعة">التسليم خلال 12 ساعة</option>
-            <option value="التسليم خلال 24 ساعة">التسليم خلال 24 ساعة</option>
-            <option value="__custom__">✏️ موعد آخر (كتابة مخصصة...)</option>
+            <option value="التسليم خلال ساعتين" selected>⏱️ التسليم خلال ساعتين (2 س)</option>
+            <option value="التسليم خلال 4 ساعات">⏱️ التسليم خلال 4 ساعات</option>
+            <option value="التسليم خلال 6 ساعات">⏱️ التسليم خلال 6 ساعات</option>
+            <option value="التسليم خلال 12 ساعة">⏱️ التسليم خلال 12 ساعة</option>
+            <option value="التسليم خلال 24 ساعة">⏱️ التسليم خلال 24 ساعة</option>
+            <option value="التسليم خلال 48 ساعة">⏱️ التسليم خلال 48 ساعة</option>
+            <option value="__custom__">✏️ موعد آخر / ساعات مخصصة...</option>
           </select>
-          <input type="text" id="ordDeadline" class="input" placeholder="اكتب موعد التسليم..." style="display:none;margin-top:6px;" />
+          <div id="ordCustomSlaWrap" style="display:none;margin-top:6px;gap:6px;grid-template-columns:1.5fr 1fr;">
+            <input type="text" id="ordDeadline" class="input" value="التسليم خلال ساعتين" placeholder="مثال: خلال 3 ساعات" oninput="onOrdCustomDeadlineInput()" />
+            <input type="number" id="ordSlaHours" class="input" value="2" min="0" step="0.5" placeholder="ساعات SLA" title="عدد الساعات للعداد التنازلي" />
+          </div>
+          <label id="ordResetSlaWrap" style="display:none;align-items:center;gap:6px;font-size:0.75rem;color:var(--royal);margin-top:5px;cursor:pointer;">
+            <input type="checkbox" id="ordResetSla" style="width:15px;height:15px;" />
+            🔄 إعادة ضبط العداد التنازلي ليبدأ من الآن
+          </label>
         </div>
         <div class="field">
           <label>إجمالي السعر</label>
@@ -1970,6 +2043,7 @@ function doPost(e) {
       moderators: [
         { id: 'mod-none', name: 'بدون مودريتور (مباشر)', phone: '', commType: 'step', commPercent: 0, commStepSales: 500, commStepAmount: 0, calcScope: 'done' }
       ],
+      servicesCatalog: [],
       orders: [],
       ads: [],
       payouts: [],
@@ -2078,6 +2152,351 @@ function doPost(e) {
       window._toastTimer = setTimeout(() => { t.style.display = 'none'; }, 3400);
     }
 
+
+    /* ==================== SMART SERVICES CATALOG & SLA ENGINE ==================== */
+    const DEFAULT_SERVICES_CATALOG = [
+      { id: 'svc-1', name: 'باقة الانطلاق 🚀', price: 250, designerCost: 80, defaultSlaHours: 24 },
+      { id: 'svc-2', name: 'باقة التميز 💎', price: 400, designerCost: 130, defaultSlaHours: 24 },
+      { id: 'svc-3', name: 'باقة الاحتراف 👑', price: 500, designerCost: 170, defaultSlaHours: 24 },
+      { id: 'svc-4', name: 'سيرة ذاتية عربي + إنجليزي ATS', price: 300, designerCost: 100, defaultSlaHours: 12 },
+      { id: 'svc-5', name: 'سيرة ذاتية ATS إنجليزي', price: 180, designerCost: 60, defaultSlaHours: 6 },
+      { id: 'svc-6', name: 'سيرة ذاتية ATS عربي', price: 150, designerCost: 50, defaultSlaHours: 6 },
+      { id: 'svc-7', name: 'سيرة ذاتية أوروبية EUROPASS CV', price: 200, designerCost: 70, defaultSlaHours: 12 },
+      { id: 'svc-8', name: 'تطوير حساب LinkedIn', price: 250, designerCost: 80, defaultSlaHours: 24 },
+      { id: 'svc-9', name: 'تفعيل LinkedIn Premium 👑', price: 350, designerCost: 0, defaultSlaHours: 2 },
+      { id: 'svc-10', name: 'إنشاء بورتفوليو احترافي', price: 450, designerCost: 150, defaultSlaHours: 24 },
+      { id: 'svc-11', name: 'خطاب تغطية Cover Letter + QR', price: 100, designerCost: 30, defaultSlaHours: 4 }
+    ];
+
+    const SLA_PRESET_HOURS = {
+      'التسليم خلال ساعتين': 2,
+      'التسليم خلال 4 ساعات': 4,
+      'التسليم خلال 6 ساعات': 6,
+      'التسليم خلال 12 ساعة': 12,
+      'التسليم خلال 24 ساعة': 24,
+      'التسليم خلال 48 ساعة': 48
+    };
+
+    function parseDeadlineHours(text) {
+      const s = String(text || '').trim().toLowerCase();
+      if (!s) return 0;
+      if (s.includes('ساعتين') || s.includes('ساعتان')) return 2;
+      if (s.includes('نصف ساعة') || s.includes('نص ساعة') || s.includes('نص ساعه')) return 0.5;
+      if (s.includes('يومين') || s.includes('يومان')) return 48;
+      const hrMatch = s.match(/(\d+(?:\.\d+)?)\s*(?:ساعة|ساعات|ساعه|h|hr|hrs|hour|hours)/i);
+      if (hrMatch) return Number(hrMatch[1]) || 0;
+      const dayMatch = s.match(/(\d+(?:\.\d+)?)\s*(?:يوم|أيام|ايام|d|day|days)/i);
+      if (dayMatch) return (Number(dayMatch[1]) || 0) * 24;
+      if (s.includes('خلال ساعة') || s.includes('خلال ساعه') || s.includes('ساعة واحدة')) return 1;
+      if (s.includes('خلال يوم') || s.includes('يوم واحد')) return 24;
+      return 0;
+    }
+
+    function formatSlaDuration(ms) {
+      const absSec = Math.max(0, Math.floor(Math.abs(ms) / 1000));
+      const days = Math.floor(absSec / 86400);
+      const hrs = Math.floor((absSec % 86400) / 3600);
+      const mins = Math.floor((absSec % 3600) / 60);
+      const secs = absSec % 60;
+      if (days > 0) return `${days}ي ${hrs}س ${mins}د`;
+      if (hrs > 0) return `${hrs}س ${String(mins).padStart(2, '0')}د ${String(secs).padStart(2, '0')}ث`;
+      return `${mins}د ${String(secs).padStart(2, '0')}ث`;
+    }
+
+    function getOrderSlaState(o, now = Date.now()) {
+      if (!o || !['new', 'progress', 'revision'].includes(o.status)) return null;
+      const dueAt = Number(o.dueAt || 0);
+      if (!dueAt) return null;
+      const remMs = dueAt - now;
+      const totalMs = Math.max(60000, Number(o.slaHours || 2) * 3600000);
+      if (remMs <= 0) {
+        return { level: 'overdue', text: `🚨 متأخر بـ ${formatSlaDuration(remMs)}`, pct: 100, remMs };
+      }
+      if (remMs <= 30 * 60 * 1000) {
+        return { level: 'warn', text: `⚠️ قرب الموعد — باقي ${formatSlaDuration(remMs)}`, pct: Math.max(5, Math.min(100, Math.round((remMs / totalMs) * 100))), remMs };
+      }
+      return { level: 'ok', text: `⏱️ باقي ${formatSlaDuration(remMs)}`, pct: Math.max(5, Math.min(100, Math.round((remMs / totalMs) * 100))), remMs };
+    }
+
+    function buildSlaBarHTML(o) {
+      const st = getOrderSlaState(o);
+      if (!st) return '';
+      let dueStr = '';
+      try {
+        dueStr = 'الموعد: ' + new Date(o.dueAt).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+      } catch (e) {}
+      return `
+        <div class="sla-bar sla-${st.level}" data-sla-order="${o.id}">
+          <div class="sla-row">
+            <span class="sla-text">${st.text}</span>
+            <span class="sla-due-time">${dueStr}</span>
+          </div>
+          <div class="sla-track"><div class="sla-fill" style="width:${st.pct}%;"></div></div>
+        </div>
+      `;
+    }
+
+    function tickSlaCountdowns() {
+      const now = Date.now();
+      let dirty = false;
+      (db.orders || []).forEach(o => {
+        if (!['new', 'progress', 'revision'].includes(o.status) || !o.dueAt) return;
+        const st = getOrderSlaState(o, now);
+        if (!st) return;
+        document.querySelectorAll(`[data-sla-order="${o.id}"]`).forEach(el => {
+          el.className = `sla-bar sla-${st.level}`;
+          const txt = el.querySelector('.sla-text');
+          const fill = el.querySelector('.sla-fill');
+          if (txt) txt.textContent = st.text;
+          if (fill) fill.style.width = st.pct + '%';
+        });
+        if (st.level === 'warn' && !o._slaWarnNotified) {
+          o._slaWarnNotified = true;
+          dirty = true;
+          addNotification('overdue', '⚠️ اقترب موعد التسليم', `باقي أقل من 30 دقيقة على تسليم طلب العميل ${o.client} (${o.service})`, { orderId: o.id, priority: 'normal' });
+        }
+        if (st.level === 'overdue' && !o._slaOverdueNotified) {
+          o._slaOverdueNotified = true;
+          dirty = true;
+          addNotification('overdue', '🚨 تأخر موعد التسليم (SLA)', `انتهى الوقت المحدد لتسليم طلب العميل ${o.client} (${o.service})!`, { orderId: o.id, priority: 'urgent' });
+        }
+      });
+      if (dirty) {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch (e) {}
+      }
+    }
+
+    function populateServiceCatalogDropdowns() {
+      const list = db.servicesCatalog || [];
+      const dl = document.getElementById('servicesList');
+      if (dl) {
+        dl.innerHTML = list.map(s => `<option value="${escapeHtml(s.name)}"></option>`).join('');
+      }
+      const sel = document.getElementById('ordServiceSelect');
+      if (sel) {
+        const prev = sel.value;
+        sel.innerHTML = '<option value="">-- اختر الباقة / الخدمة للتعبئة التلقائية --</option>' +
+          list.map(s => `<option value="${s.id}">${escapeHtml(s.name)} — ${fmtMoney(s.price)} (مصمم: ${fmtMoney(s.designerCost)})</option>`).join('') +
+          '<option value="__custom__">✏️ خدمة أخرى (كتابة مخصصة...)</option>';
+        if (prev && (prev === '__custom__' || list.some(s => s.id === prev))) sel.value = prev;
+      }
+    }
+
+    function renderServicesCatalog() {
+      const tbody = document.getElementById('catalogTableBody');
+      const badge = document.getElementById('catalogCountBadge');
+      const list = db.servicesCatalog || [];
+      if (badge) badge.textContent = `${list.length} باقة`;
+      if (!tbody) return;
+      if (list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);font-weight:700;">لا توجد باقات في الكتالوج بعد</td></tr>';
+        return;
+      }
+      tbody.innerHTML = list.map(s => {
+        const net = Number(s.price || 0) - Number(s.designerCost || 0);
+        const slaTxt = Number(s.defaultSlaHours || 0) > 0 ? `${s.defaultSlaHours} ساعة` : 'غير محدد';
+        return `
+          <tr>
+            <td><strong>${escapeHtml(s.name)}</strong></td>
+            <td style="color:var(--royal);font-weight:900;">${fmtMoney(s.price)}</td>
+            <td style="color:var(--purple);font-weight:900;">${fmtMoney(s.designerCost)}</td>
+            <td style="color:var(--emerald);font-weight:900;">${fmtMoney(net)}</td>
+            <td><span class="badge st-new">⏱️ ${slaTxt}</span></td>
+            <td style="white-space:nowrap;">
+              <button class="btn btn-outline btn-sm" onclick="editCatalogItem('${s.id}')" title="تعديل">✏️</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteCatalogItem('${s.id}')" title="حذف">🗑️</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function saveCatalogItem() {
+      const name = document.getElementById('catName').value.trim();
+      const price = Math.max(0, Number(document.getElementById('catPrice').value || 0));
+      const designerCost = Math.max(0, Number(document.getElementById('catDesignerCost').value || 0));
+      const defaultSlaHours = Math.max(0, Number(document.getElementById('catSlaHours').value || 0));
+      if (!name) return alert('من فضلك أدخل اسم الباقة أو الخدمة.');
+      const editId = document.getElementById('catEditId').value;
+      if (editId) {
+        const idx = db.servicesCatalog.findIndex(x => x.id === editId);
+        if (idx !== -1) db.servicesCatalog[idx] = { id: editId, name, price, designerCost, defaultSlaHours };
+      } else {
+        db.servicesCatalog.push({ id: 'svc-' + Date.now(), name, price, designerCost, defaultSlaHours });
+      }
+      cancelCatalogEdit();
+      saveDB();
+      showToast(editId ? '✅ تم تعديل الباقة في الكتالوج' : '✅ تم إضافة الباقة للكتالوج الذكي');
+    }
+
+    function editCatalogItem(id) {
+      const item = (db.servicesCatalog || []).find(x => x.id === id);
+      if (!item) return;
+      document.getElementById('catEditId').value = item.id;
+      document.getElementById('catName').value = item.name;
+      document.getElementById('catPrice').value = item.price;
+      document.getElementById('catDesignerCost').value = item.designerCost;
+      document.getElementById('catSlaHours').value = String(item.defaultSlaHours ?? 24);
+      document.getElementById('catSaveBtn').textContent = '💾 حفظ التعديل';
+      document.getElementById('catCancelBtn').style.display = 'inline-flex';
+      document.getElementById('catName').focus();
+    }
+
+    function cancelCatalogEdit() {
+      document.getElementById('catEditId').value = '';
+      document.getElementById('catName').value = '';
+      document.getElementById('catPrice').value = '';
+      document.getElementById('catDesignerCost').value = '';
+      document.getElementById('catSlaHours').value = '24';
+      document.getElementById('catSaveBtn').textContent = '➕ إضافة للكتالوج';
+      document.getElementById('catCancelBtn').style.display = 'none';
+    }
+
+    function deleteCatalogItem(id) {
+      if (!confirm('حذف هذه الباقة من الكتالوج؟')) return;
+      db.servicesCatalog = (db.servicesCatalog || []).filter(x => x.id !== id);
+      saveDB();
+      showToast('🗑️ تم حذف الباقة من الكتالوج');
+    }
+
+    function onOrdServiceSelectChange() {
+      const sel = document.getElementById('ordServiceSelect');
+      const inp = document.getElementById('ordService');
+      const hint = document.getElementById('ordCatalogHint');
+      if (!sel || !inp) return;
+      if (sel.value === '__custom__') {
+        inp.style.display = 'block';
+        inp.value = '';
+        inp.focus();
+        if (hint) hint.style.display = 'none';
+        return;
+      }
+      if (!sel.value) {
+        inp.style.display = 'none';
+        inp.value = '';
+        if (hint) hint.style.display = 'none';
+        return;
+      }
+      const pkg = (db.servicesCatalog || []).find(x => x.id === sel.value);
+      if (pkg) {
+        inp.style.display = 'none';
+        inp.value = pkg.name;
+        document.getElementById('ordPrice').value = pkg.price;
+        document.getElementById('ordDesignerCost').value = pkg.designerCost;
+        if (!document.getElementById('ordId').value && pkg.defaultSlaHours > 0) {
+          setOrdDeadlineByHours(pkg.defaultSlaHours);
+        }
+        onModalPriceOrStatusChange();
+        if (hint) {
+          hint.textContent = `✨ تعبئة تلقائية: السعر ${fmtMoney(pkg.price)} • نسبة المصمم ${fmtMoney(pkg.designerCost)}`;
+          hint.style.display = 'block';
+        }
+      }
+    }
+
+    function setOrdServiceState(serviceName) {
+      const sel = document.getElementById('ordServiceSelect');
+      const inp = document.getElementById('ordService');
+      const hint = document.getElementById('ordCatalogHint');
+      if (hint) hint.style.display = 'none';
+      if (!sel || !inp) return;
+      const clean = (serviceName || '').trim();
+      if (!clean) {
+        sel.value = '';
+        inp.value = '';
+        inp.style.display = 'none';
+        return;
+      }
+      const match = (db.servicesCatalog || []).find(x => x.name.trim() === clean);
+      if (match) {
+        sel.value = match.id;
+        inp.value = match.name;
+        inp.style.display = 'none';
+      } else {
+        sel.value = '__custom__';
+        inp.value = clean;
+        inp.style.display = 'block';
+      }
+    }
+
+    function onRcServiceAutoPrice() {
+      const val = (document.getElementById('rcService').value || '').trim();
+      const match = (db.servicesCatalog || []).find(x => x.name.trim() === val);
+      if (match) {
+        document.getElementById('rcTotal').value = match.price;
+        drawReceipt();
+      }
+    }
+
+    function onOrdDeadlineSelectChange() {
+      const sel = document.getElementById('ordDeadlineSelect');
+      const wrap = document.getElementById('ordCustomSlaWrap');
+      const inp = document.getElementById('ordDeadline');
+      const hrsInp = document.getElementById('ordSlaHours');
+      if (!sel || !wrap || !inp || !hrsInp) return;
+      if (sel.value === '__custom__') {
+        wrap.style.display = 'grid';
+        inp.value = '';
+        hrsInp.value = '';
+        inp.focus();
+      } else {
+        wrap.style.display = 'none';
+        inp.value = sel.value;
+        hrsInp.value = SLA_PRESET_HOURS[sel.value] || 0;
+      }
+    }
+
+    function onOrdCustomDeadlineInput() {
+      const txt = document.getElementById('ordDeadline').value;
+      const parsed = parseDeadlineHours(txt);
+      if (parsed > 0) document.getElementById('ordSlaHours').value = parsed;
+    }
+
+    function setOrdDeadlineByHours(hours) {
+      const sel = document.getElementById('ordDeadlineSelect');
+      const wrap = document.getElementById('ordCustomSlaWrap');
+      const inp = document.getElementById('ordDeadline');
+      const hrsInp = document.getElementById('ordSlaHours');
+      const presetEntry = Object.entries(SLA_PRESET_HOURS).find(([, h]) => Number(h) === Number(hours));
+      if (presetEntry) {
+        sel.value = presetEntry[0];
+        inp.value = presetEntry[0];
+        hrsInp.value = presetEntry[1];
+        wrap.style.display = 'none';
+      } else if (Number(hours) > 0) {
+        sel.value = '__custom__';
+        inp.value = `التسليم خلال ${hours} ساعة`;
+        hrsInp.value = hours;
+        wrap.style.display = 'grid';
+      }
+    }
+
+    function setOrdDeadlineState(deadlineText, slaHours) {
+      const sel = document.getElementById('ordDeadlineSelect');
+      const wrap = document.getElementById('ordCustomSlaWrap');
+      const inp = document.getElementById('ordDeadline');
+      const hrsInp = document.getElementById('ordSlaHours');
+      const clean = (deadlineText || '').trim();
+      if (clean && Object.prototype.hasOwnProperty.call(SLA_PRESET_HOURS, clean)) {
+        sel.value = clean;
+        inp.value = clean;
+        hrsInp.value = slaHours || SLA_PRESET_HOURS[clean];
+        wrap.style.display = 'none';
+      } else if (!clean && Number(slaHours || 0) > 0) {
+        setOrdDeadlineByHours(slaHours);
+      } else if (!clean) {
+        sel.value = 'التسليم خلال ساعتين';
+        inp.value = 'التسليم خلال ساعتين';
+        hrsInp.value = 2;
+        wrap.style.display = 'none';
+      } else {
+        sel.value = '__custom__';
+        inp.value = clean;
+        hrsInp.value = Number(slaHours || 0) || parseDeadlineHours(clean) || '';
+        wrap.style.display = 'grid';
+      }
+    }
+
     /* Ensure backward-compatible migration for existing tasks & ads */
     function normalizeDB() {
       if (!db.settings) db.settings = { password: '1234', currency: 'ج.م', cloudUrl: '', theme: 'light', activeCampaignId: DEFAULT_CAMP_ID };
@@ -2122,8 +2541,14 @@ function doPost(e) {
           perms: ['dashboard','orders','designers','moderators','ads','receipts','tracker','designerPortal','permissions','settings']
         }];
       }
+      if (!Array.isArray(db.servicesCatalog) || db.servicesCatalog.length === 0) {
+        db.servicesCatalog = DEFAULT_SERVICES_CATALOG.map(x => Object.assign({}, x));
+      }
       db.orders.forEach(o => {
         if (!o.trackToken) o.trackToken = 'TRK-' + Math.random().toString(36).slice(2, 8).toUpperCase();
+        if (o.createdAt && Number(o.slaHours || 0) > 0 && !o.dueAt) {
+          o.dueAt = Number(o.createdAt) + Number(o.slaHours) * 3600000;
+        }
       });
     }
 
@@ -2307,7 +2732,7 @@ function doPost(e) {
         const openCnt = cOrders.filter(o => ['new','progress','revision'].includes(o.status)).length;
         const cSales = cOrders.reduce((s, o) => s + Number(o.price || 0), 0);
         const cAds = db.ads.filter(a => a.campaignId === c.id).reduce((s, a) => s + Number(a.amount || 0), 0);
-        const cDes = cOrders.reduce((s, o) => s + Number(o.designerCost || 0), 0);
+        const cDes = cOrders.filter(o => o.status === 'done' || o.status === 'progress').reduce((s, o) => s + Number(o.designerCost || 0), 0);
         const cNet = cSales - cAds - cDes;
 
         return `
@@ -2382,7 +2807,9 @@ function doPost(e) {
       const totalCollected = fOrders.reduce((s, o) => s + Number(o.paid || 0), 0);
       const totalPending = fOrders.reduce((s, o) => s + Math.max(0, Number(o.price || 0) - Number(o.paid || 0)), 0);
       const totalAds = fAds.reduce((s, a) => s + Number(a.amount || 0), 0);
-      const totalDesCost = fOrders.filter(o => o.status === 'done').reduce((s, o) => s + Number(o.designerCost || 0), 0);
+      const doneDesCost = fOrders.filter(o => o.status === 'done').reduce((s, o) => s + Number(o.designerCost || 0), 0);
+      const progDesCost = fOrders.filter(o => o.status === 'progress').reduce((s, o) => s + Number(o.designerCost || 0), 0);
+      const totalDesCost = doneDesCost + progDesCost;
       const profitAfterDes = totalSales - totalDesCost;
       const netProfit = totalSales - totalAds - totalDesCost;
       const margin = totalSales > 0 ? Math.round((netProfit / totalSales) * 100) : 0;
@@ -2399,13 +2826,13 @@ function doPost(e) {
       document.getElementById('kpiNetProfit').textContent = fmtMoney(netProfit);
       document.getElementById('kpiProfitMargin').textContent = `هامش الربح النهائي: ${margin}%`;
       document.getElementById('kpiProfitAfterDes').textContent = fmtMoney(profitAfterDes);
-      document.getElementById('kpiAfterDesSub').textContent = `قبل خصم الإعلانات (${fmtMoney(totalAds)})`;
+      document.getElementById('kpiAfterDesSub').textContent = `مخصوم المُسلّم وقيد التنفيذ • قبل الإعلانات (${fmtMoney(totalAds)})`;
       document.getElementById('kpiSales').textContent = fmtMoney(totalSales);
       document.getElementById('kpiCollected').textContent = `المحصل فعلياً: ${fmtMoney(totalCollected)}`;
       document.getElementById('kpiAds').textContent = fmtMoney(totalAds);
       document.getElementById('kpiCAC').textContent = `متوسط تكلفة العميل: ${fmtMoney(cac)}`;
       document.getElementById('kpiDesignerCost').textContent = fmtMoney(totalDesCost);
-      document.getElementById('kpiDesignerDue').textContent = `متبقي للمصممين (الكل): ${fmtMoney(desDue)}`;
+      document.getElementById('kpiDesignerDue').textContent = `مُسلّم: ${fmtMoney(doneDesCost)} • قيد التنفيذ: ${fmtMoney(progDesCost)} | للتحويل: ${fmtMoney(desDue)}`;
       document.getElementById('kpiPendingMoney').textContent = fmtMoney(totalPending);
       document.getElementById('kpiOrdersCount').textContent = `عدد الأوردرات: ${fOrders.length}`;
       document.getElementById('kpiActiveTasks').textContent = activeTasks;
@@ -2452,6 +2879,10 @@ function doPost(e) {
       populateDesignerDropdowns();
       populateModeratorDropdowns();
       populateCampaignDropdowns();
+      populateServiceCatalogDropdowns();
+      const resetWrap = document.getElementById('ordResetSlaWrap');
+      const resetCb = document.getElementById('ordResetSla');
+      if (resetCb) resetCb.checked = false;
       if (editId) {
         const o = db.orders.find(x => x.id === editId);
         if (!o) return;
@@ -2460,7 +2891,7 @@ function doPost(e) {
         document.getElementById('ordCampaign').value = o.campaignId || getDefaultTargetCampId();
         document.getElementById('ordClient').value = o.client;
         document.getElementById('ordPhone').value = o.phone || '';
-        document.getElementById('ordService').value = o.service;
+        setOrdServiceState(o.service || '');
         document.getElementById('ordDate').value = o.date || todayISO();
         document.getElementById('ordPrice').value = o.price;
         document.getElementById('ordPaid').value = o.paid;
@@ -2468,23 +2899,25 @@ function doPost(e) {
         document.getElementById('ordDesignerCost').value = o.designerCost || 0;
         document.getElementById('ordModerator').value = o.moderatorId || 'mod-none';
         document.getElementById('ordStatus').value = o.status || 'new';
-        setOrdDeadlineValue(o.deadline || '');
+        setOrdDeadlineState(o.deadline || '', o.slaHours || 0);
         document.getElementById('ordNotes').value = o.notes || '';
+        if (resetWrap) resetWrap.style.display = 'inline-flex';
       } else {
         document.getElementById('orderModalTitle').textContent = '➕ إضافة أوردر / تاسك جديد';
         document.getElementById('ordId').value = '';
         document.getElementById('ordCampaign').value = getDefaultTargetCampId();
         document.getElementById('ordClient').value = '';
         document.getElementById('ordPhone').value = '';
-        document.getElementById('ordService').value = '';
+        setOrdServiceState('');
         document.getElementById('ordDate').value = todayISO();
         document.getElementById('ordPrice').value = '';
         document.getElementById('ordPaid').value = '';
         document.getElementById('ordDesignerCost').value = '';
         document.getElementById('ordModerator').value = 'mod-none';
         document.getElementById('ordStatus').value = 'new';
-        setOrdDeadlineValue('التسليم خلال ساعتين');
+        setOrdDeadlineState('التسليم خلال ساعتين', 2);
         document.getElementById('ordNotes').value = '';
+        if (resetWrap) resetWrap.style.display = 'none';
       }
       openModal('orderModal');
     }
@@ -2506,8 +2939,32 @@ function doPost(e) {
 
       const previousOrder = id ? db.orders.find(x => x.id === id) : null;
       const previousPaid = Number(previousOrder?.paid || 0);
-      const obj = {
-        id: id || ('ord-' + Date.now()),
+      const dlSelVal = document.getElementById('ordDeadlineSelect').value;
+      const deadlineText = (dlSelVal === '__custom__' ? document.getElementById('ordDeadline').value : dlSelVal).trim();
+      const slaHours = dlSelVal === '__custom__'
+        ? (Math.max(0, Number(document.getElementById('ordSlaHours').value || 0)) || parseDeadlineHours(deadlineText))
+        : (SLA_PRESET_HOURS[dlSelVal] || 0);
+      const nowMs = Date.now();
+      const resetSla = !!(document.getElementById('ordResetSla') && document.getElementById('ordResetSla').checked);
+      let createdAt = previousOrder?.createdAt ? Number(previousOrder.createdAt) : nowMs;
+      let dueAt = previousOrder?.dueAt ? Number(previousOrder.dueAt) : null;
+      let slaWarnNotified = !!previousOrder?._slaWarnNotified;
+      let slaOverdueNotified = !!previousOrder?._slaOverdueNotified;
+
+      if (!id || resetSla) {
+        createdAt = nowMs;
+        dueAt = slaHours > 0 ? createdAt + slaHours * 3600000 : null;
+        slaWarnNotified = false;
+        slaOverdueNotified = false;
+      } else if (slaHours !== Number(previousOrder?.slaHours || 0) || (slaHours > 0 && !dueAt)) {
+        dueAt = slaHours > 0 ? createdAt + slaHours * 3600000 : null;
+        if (dueAt && dueAt - nowMs > 30 * 60000) slaWarnNotified = false;
+        if (dueAt && dueAt > nowMs) slaOverdueNotified = false;
+      }
+
+      const obj = Object.assign({}, previousOrder || {}, {
+        id: id || ('ord-' + nowMs),
+        trackToken: previousOrder?.trackToken || ('TRK-' + Math.random().toString(36).slice(2, 8).toUpperCase()),
         campaignId: document.getElementById('ordCampaign').value || getDefaultTargetCampId(),
         client,
         phone: document.getElementById('ordPhone').value.trim(),
@@ -2519,9 +2976,14 @@ function doPost(e) {
         designerCost: Number(document.getElementById('ordDesignerCost').value || 0),
         moderatorId: document.getElementById('ordModerator').value || 'mod-none',
         status,
-        deadline: document.getElementById('ordDeadline').value.trim(),
+        deadline: deadlineText,
+        createdAt,
+        slaHours,
+        dueAt,
+        _slaWarnNotified: slaWarnNotified,
+        _slaOverdueNotified: slaOverdueNotified,
         notes: document.getElementById('ordNotes').value.trim()
-      };
+      });
 
       if (id) {
         const idx = db.orders.findIndex(x => x.id === id);
@@ -2603,7 +3065,7 @@ function doPost(e) {
         : '';
 
       return `
-        <div class="order-card">
+        <div class="order-card" data-order-id="${o.id}">
           <div class="order-head">
             <div>
               <div class="order-client">${escapeHtml(o.client)}</div>
@@ -2616,6 +3078,8 @@ function doPost(e) {
             </div>
             <span class="badge ${st.cls}">${st.label}</span>
           </div>
+
+          ${buildSlaBarHTML(o)}
 
           <div class="money-row">
             <div class="money-cell"><span>السعر</span><strong>${fmtMoney(o.price)}</strong></div>
@@ -2687,13 +3151,13 @@ function doPost(e) {
 
       const valid = list.filter(o => o.status !== 'cancelled');
       const sumSales = valid.reduce((s, o) => s + Number(o.price || 0), 0);
-      const sumDes = valid.filter(o => o.status === 'done').reduce((s, o) => s + Number(o.designerCost || 0), 0);
+      const sumDes = valid.filter(o => o.status === 'done' || o.status === 'progress').reduce((s, o) => s + Number(o.designerCost || 0), 0);
       const sumAfterDes = sumSales - sumDes;
 
       document.getElementById('ordersFilterSummary').innerHTML = `
         <span>📊 النتائج: <strong style="color:var(--royal);">${list.length}</strong> تاسك</span>
         <span>📈 إجمالي المبيعات: <strong style="color:var(--royal);">${fmtMoney(sumSales)}</strong></span>
-        <span>👨‍💻 نسبة المصممين: <strong style="color:var(--purple);">${fmtMoney(sumDes)}</strong></span>
+        <span>👨‍💻 نسبة المصممين (مُسلّم + قيد التنفيذ): <strong style="color:var(--purple);">${fmtMoney(sumDes)}</strong></span>
         <span>💵 الربح بعد المصممين: <strong style="color:var(--emerald);">${fmtMoney(sumAfterDes)}</strong></span>
       `;
 
@@ -2773,6 +3237,7 @@ function doPost(e) {
         const doneOrders = myOrders.filter(o => o.status === 'done');
         const activeOrders = myOrders.filter(o => ['new','progress','revision'].includes(o.status));
         const earned = doneOrders.reduce((s, o) => s + Number(o.designerCost || 0), 0);
+        const inProgCost = myOrders.filter(o => o.status === 'progress').reduce((s, o) => s + Number(o.designerCost || 0), 0);
         const paid = db.payouts.filter(p => p.designerId === d.id).reduce((s, p) => s + Number(p.amount || 0), 0);
         const balance = earned - paid;
 
@@ -2781,7 +3246,7 @@ function doPost(e) {
             <div class="order-head">
               <div>
                 <div class="order-client">👨‍💻 ${escapeHtml(d.name)}</div>
-                <div class="order-meta">${escapeHtml(d.role || '')} ${d.phone ? '• ' + escapeHtml(d.phone) : ''}</div>
+                <div class="order-meta">${escapeHtml(d.role || '')} ${d.phone ? '• ' + escapeHtml(d.phone) : ''} ${inProgCost > 0 ? '• قيد التنفيذ: ' + fmtMoney(inProgCost) : ''}</div>
               </div>
               <span class="badge st-progress">نشط: ${activeOrders.length} • منجز: ${doneOrders.length}</span>
             </div>
@@ -3445,11 +3910,14 @@ function doPost(e) {
       populateCampaignDropdowns();
       populateDesignerDropdowns();
       populateModeratorDropdowns();
+      populateServiceCatalogDropdowns();
+      renderServicesCatalog();
       renderDashboard();
       renderOrders();
       renderDesigners();
       renderModerators();
       renderAds();
+      tickSlaCountdowns();
     }
 
     window.addEventListener('DOMContentLoaded', () => {
@@ -3458,6 +3926,7 @@ function doPost(e) {
     checkOverdueNotifications();
       renderAll();
       loadModeratorIntoCalc();
+      if (!window._slaTicker) window._slaTicker = setInterval(tickSlaCountdowns, 1000);
       if (sessionStorage.getItem(AUTH_KEY) === '1') {
         document.getElementById('loginScreen').style.display = 'none';
         if (db.settings.cloudUrl) syncPullFromCloud(false);
@@ -3817,78 +4286,6 @@ function doPost(e) {
       if (prev) sel.value = prev;
     }
 
-
-    function onRcDeadlineSelectChange() {
-      const sel = document.getElementById('rcDeadlineSelect');
-      const inp = document.getElementById('rcDeadline');
-      if (!sel || !inp) return;
-      if (sel.value === '__custom__') {
-        inp.style.display = 'block';
-        inp.value = '';
-        inp.focus();
-      } else {
-        inp.style.display = 'none';
-        inp.value = sel.value;
-      }
-      drawReceipt();
-    }
-
-    function setRcDeadlineValue(val) {
-      const sel = document.getElementById('rcDeadlineSelect');
-      const inp = document.getElementById('rcDeadline');
-      if (!sel || !inp) return;
-      const clean = (val || '').trim();
-      const opts = Array.from(sel.options).map(o => o.value).filter(v => v !== '__custom__');
-      if (clean && opts.includes(clean)) {
-        sel.value = clean;
-        inp.value = clean;
-        inp.style.display = 'none';
-      } else if (!clean) {
-        sel.value = 'التسليم خلال 24 ساعة';
-        inp.value = sel.value;
-        inp.style.display = 'none';
-      } else {
-        sel.value = '__custom__';
-        inp.value = clean;
-        inp.style.display = 'block';
-      }
-    }
-
-    function onOrdDeadlineSelectChange() {
-      const sel = document.getElementById('ordDeadlineSelect');
-      const inp = document.getElementById('ordDeadline');
-      if (!sel || !inp) return;
-      if (sel.value === '__custom__') {
-        inp.style.display = 'block';
-        inp.value = '';
-        inp.focus();
-      } else {
-        inp.style.display = 'none';
-        inp.value = sel.value;
-      }
-    }
-
-    function setOrdDeadlineValue(val) {
-      const sel = document.getElementById('ordDeadlineSelect');
-      const inp = document.getElementById('ordDeadline');
-      if (!sel || !inp) return;
-      const clean = (val || '').trim();
-      const opts = Array.from(sel.options).map(o => o.value).filter(v => v !== '__custom__');
-      if (clean && opts.includes(clean)) {
-        sel.value = clean;
-        inp.value = clean;
-        inp.style.display = 'none';
-      } else if (!clean) {
-        sel.value = 'التسليم خلال ساعتين';
-        inp.value = sel.value;
-        inp.style.display = 'none';
-      } else {
-        sel.value = '__custom__';
-        inp.value = clean;
-        inp.style.display = 'block';
-      }
-    }
-
     function loadOrderIntoReceipt(orderId) {
       const o = db.orders.find(x => x.id === orderId);
       if (!o) return;
@@ -3898,7 +4295,7 @@ function doPost(e) {
       document.getElementById('rcTotal').value = o.price || 0;
       document.getElementById('rcDiscount').value = 0;
       document.getElementById('rcPaid').value = o.paid || 0;
-      setRcDeadlineValue(o.deadline || 'التسليم خلال 24 ساعة');
+      document.getElementById('rcDeadline').value = o.deadline || 'خلال 24 ساعة';
       document.getElementById('rcDate').value = todayISO();
       regenerateReceiptNo();
     }
@@ -4040,17 +4437,20 @@ function doPost(e) {
       roundRect(ctx, 84, tblY, tblW, 58, 14); ctx.fillStyle = pal.tblHead; ctx.fill();
       ctx.textAlign = 'right'; ctx.fillStyle = pal.tblHeadText; ctx.font = '900 22px Cairo, sans-serif';
       ctx.fillText('الخدمة / الباقة المتفق عليها', W - 112, tblY + 37);
+      ctx.textAlign = 'left'; ctx.fillText('القيمة', 112, tblY + 37);
 
       ctx.font = '800 25px Cairo, sans-serif';
-      const srvLines = wrapReceiptText(ctx, service, tblW - 56, 3);
+      const srvLines = wrapReceiptText(ctx, service, tblW - 240, 3);
       const rowH = Math.max(96, srvLines.length * 38 + 42);
       roundRect(ctx, 84, tblY + 66, tblW, rowH, 16); ctx.fillStyle = pal.softBox; ctx.fill();
       ctx.strokeStyle = pal.softBorder; ctx.lineWidth = 2; ctx.stroke();
       ctx.textAlign = 'right'; ctx.fillStyle = pal.text; ctx.font = '800 25px Cairo, sans-serif';
       srvLines.forEach((ln, i) => ctx.fillText(ln, W - 112, tblY + 112 + i * 38));
+      ctx.textAlign = 'left'; ctx.font = '900 28px Inter, Cairo, sans-serif';
+      ctx.fillText(fmtMoney(baseTotal), 112, tblY + 66 + rowH / 2 + 10);
 
       const finY = tblY + 66 + rowH + 26;
-      const finH = discount > 0 ? 295 : 168;
+      const finH = discount > 0 ? 355 : 295;
       roundRect(ctx, 84, finY, tblW, finH, 22); ctx.fillStyle = pal.finBox; ctx.fill();
       ctx.strokeStyle = pal.finBorder; ctx.lineWidth = 2.5; ctx.stroke();
 
@@ -4071,7 +4471,8 @@ function doPost(e) {
       if (discount > 0) {
         finItems.push(['الخصم المطبق', '- ' + fmtMoney(discount), '#f59e0b', 26]);
         finItems.push(['صافي الإجمالي بعد الخصم', fmtMoney(netTotal), pal.text, 28]);
-      }
+      } else finItems.push(['إجمالي قيمة الخدمة', fmtMoney(netTotal), pal.text, 28]);
+      finItems.push(['المبلغ المدفوع الآن', fmtMoney(paid), '#10b981', 34]);
       finItems.push(['المبلغ المتبقي عند التسليم', fmtMoney(rem), rem > 0 ? '#ef4444' : '#10b981', 34]);
 
       let fy = finY + 124;
@@ -4096,7 +4497,7 @@ function doPost(e) {
         ctx.font = '800 22px Cairo, sans-serif'; ctx.fillText('🛡️ ' + note, W / 2, botY + 44);
       }
 
-      const stampY = Math.min(H - 235, Math.max(botY + 145, Math.round(((botY + (note ? 72 : 0)) + (H - 134)) / 2)));
+      const stampY = Math.min(H - 185, botY + 150);
       drawOfficialStamp(ctx, 215, stampY, isFull, pal.dark);
 
       ctx.direction = 'rtl'; ctx.textAlign = 'right';
@@ -4358,6 +4759,7 @@ function doPost(e) {
                   </div>
                   <span class="badge ${(STATUS_MAP[o.status] || STATUS_MAP.new).cls}">${(STATUS_MAP[o.status] || STATUS_MAP.new).label}</span>
                 </div>
+                ${buildSlaBarHTML(o)}
                 ${o.notes ? `<div style="font-size:0.78rem;background:var(--bg-main);padding:7px;border-radius:8px;">📝 ${escapeHtml(o.notes)}</div>` : ''}
                 ${o.designerIssue ? `<div style="font-size:0.78rem;background:rgba(245,158,11,0.14);color:#b45309;padding:7px;border-radius:8px;">⚠️ ملاحظتك للإدارة: ${escapeHtml(o.designerIssue)}</div>` : ''}
                 <div class="order-actions">
